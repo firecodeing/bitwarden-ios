@@ -180,6 +180,7 @@ targets:
       base:
         APPLICATION_EXTENSION_API_ONLY: true
         INFOPLIST_FILE: BitwardenKit/Info.plist
+        PRODUCT_MODULE_NAME: BitwardenKit
     sources:
       - path: BitwardenKit/Core/Platform/Extensions/Error+Networking.swift
       - path: BitwardenKit/Core/Platform/Extensions/Logger+Bitwarden.swift
