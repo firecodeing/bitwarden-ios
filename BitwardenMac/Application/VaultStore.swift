@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 
@@ -198,6 +199,28 @@ final class VaultStore: ObservableObject {
             newItemCategory = category(for: selectedSidebarCategory)
         }
         isAddingItem = true
+    }
+
+    /// Presents the edit sheet for the currently selected item.
+    func editSelectedItem() {
+        guard let selectedItem else { return }
+        editingItem = selectedItem
+    }
+
+    /// Moves the currently selected item to the trash, or permanently deletes it when it is
+    /// already in the trash.
+    func trashSelectedItem() {
+        guard let selectedItem else { return }
+        if selectedItem.deletedDate == nil {
+            Task { await trash(selectedItem) }
+        } else {
+            Task { await deletePermanently(selectedItem) }
+        }
+    }
+
+    /// Focuses the search field in the key window, if present.
+    func focusSearch() {
+        NSApp.keyWindow?.focusSearchField()
     }
 
     /// Copies the provided value to the system pasteboard.

@@ -16,6 +16,15 @@ struct BitwardenMacApp: App {
         }
         .defaultSize(width: 1080, height: 680)
         .commands {
+            CommandGroup(replacing: .find) {
+                Button {
+                    store.focusSearch()
+                } label: {
+                    Text(String(localized: "Search", comment: "Menu bar command to focus the search field."))
+                }
+                .keyboardShortcut("f", modifiers: .command)
+                .disabled(store.state != .unlocked)
+            }
             SidebarCommands()
             CommandGroup(replacing: .newItem) {
                 Button {
@@ -38,6 +47,26 @@ struct BitwardenMacApp: App {
                 Divider()
 
                 categoryCommands
+
+                Divider()
+
+                Divider()
+
+                Button {
+                    store.editSelectedItem()
+                } label: {
+                    Text(String(localized: "Edit Item", comment: "Menu bar command to edit the selected item."))
+                }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(store.selectedItem == nil)
+
+                Button {
+                    store.trashSelectedItem()
+                } label: {
+                    Text(String(localized: "Delete", comment: "Menu bar command to delete the selected item."))
+                }
+                .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(store.selectedItem == nil)
 
                 Divider()
 
