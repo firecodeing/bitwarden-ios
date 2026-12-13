@@ -13,6 +13,7 @@ struct BitwardenMacApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
+                .frame(minWidth: 940, minHeight: 560)
         }
         .defaultSize(width: 1080, height: 680)
         .commands {
