@@ -41,7 +41,7 @@ struct ItemDetailView: View {
             ToolbarItemGroup {
                 if item.category == .login {
                     Button {
-                        store.copyToPasteboard(item.login?.username)
+                        store.copyValue(item.login?.username)
                     } label: {
                         Image(systemName: "person.crop.rectangle")
                     }
@@ -49,7 +49,7 @@ struct ItemDetailView: View {
                     .help(Text(String(localized: "Copy Username", comment: "Button to copy a login's username.")))
 
                     Button {
-                        store.copyToPasteboard(item.login?.password)
+                        store.copyValue(item.login?.password, sensitive: true)
                     } label: {
                         Image(systemName: "doc.on.doc")
                     }
@@ -243,7 +243,11 @@ struct ItemDetailView: View {
                     }
                 }
                 if let totp = login.totp, !totp.isEmpty {
-                    CopyableField(label: String(localized: "TOTP", comment: "Label for a login's TOTP code."), value: totp)
+                    CopyableField(
+                        label: String(localized: "TOTP", comment: "Label for a login's TOTP code."),
+                        value: totp,
+                        sensitive: true,
+                    )
                 }
                 ForEach(login.uris, id: \.self) { uri in
                     uriField(uri)

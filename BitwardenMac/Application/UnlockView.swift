@@ -82,6 +82,27 @@ struct UnlockView: View {
             .frame(width: 320)
             .disabled(password.isEmpty || (mode == .setUp && email.isEmpty))
 
+            if mode == .unlock, store.isBiometricUnlockAvailable, store.isBiometricUnlockEnabled {
+                Button {
+                    errorMessage = nil
+                    Task {
+                        await store.unlockWithBiometrics()
+                        if let error = store.alertError {
+                            errorMessage = localizedError(error)
+                        }
+                    }
+                } label: {
+                    Label(
+                        String(localized: "Unlock with Touch ID", comment: "Button to unlock the vault with biometrics."),
+                        systemImage: "touchid",
+                    )
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .frame(width: 320)
+            }
+
             Spacer()
             Spacer()
         }

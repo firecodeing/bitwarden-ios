@@ -139,6 +139,69 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         XCTAssertTrue(items.isEmpty)
     }
 
+    /// `isBiometricUnlockAvailable` requires the vault to be created and biometrics to be
+    /// available on the device.
+    func test_isBiometricUnlockAvailable() async {
+        XCTAssertFalse(subject.isBiometricUnlockAvailable)
+
+        userKeyStore.isBiometricUnlockAvailable = true
+        XCTAssertFalse(subject.isBiometricUnlockAvailable)
+
+        try? await subject.createVault(email: "user@example.com", password: "password123")
+        XCTAssertTrue(subject.isBiometricUnlockAvailable)
+    }
+
+    /// `enableBiometricUnlock(password:)` throws `vaultLocked` when the vault hasn't been created.
+    func test_enableBiometricUnlock_requiresVault() async {
+        await assertAsyncThrows(error: VaultServiceError.vaultLocked) {
+            try await self.subject.enableBiometricUnlock(password: "password123")
+        }
+    }
+
+    /// `enableBiometricUnlock(password:)` throws when the password doesn't match and reports the
+    /// store as unchanged.
+    func test_enableBiometricUnlock_incorrectPassword() async throws {
+        try await subject.createVault(email: "user@example.com", password: "password123")
+
+        await assertAsyncThrows(error: VaultServiceError.incorrectPassword) {
+            try await self.subject.enableBiometricUnlock(password: "wrong-password")
+        }
+        XCTAssertFalse(subject.isBiometricUnlockEnabled)
+    }
+
+    /// `enableBiometricUnlock(password:)` enables biometric unlock with a matching password.
+    func test_enableBiometricUnlock_success() async throws {
+        try await subject.createVault(email: "user@example.com", password: "password123")
+
+        try await subject.enableBiometricUnlock(password: "password123")
+
+        XCTAssertTrue(subject.isBiometricUnlockEnabled)
+        XCTAssertEqual(userKeyStore.enableBiometricUnlockPasswords, ["password123"])
+    }
+
+    /// `disableBiometricUnlock()` removes the biometric-protected user key.
+    func test_disableBiometricUnlock() async throws {
+        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await subject.enableBiometricUnlock(password: "password123")
+
+        try subject.disableBiometricUnlock()
+
+        XCTAssertFalse(subject.isBiometricUnlockEnabled)
+    }
+
+    /// `unlockWithBiometrics()` unlocks the vault with the biometric-protected user key.
+    func test_unlockWithBiometrics() async throws {
+        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await subject.enableBiometricUnlock(password: "password123")
+        await subject.lock()
+
+        try await subject.unlockWithBiometrics()
+        let items = try await subject.items()
+
+        XCTAssertEqual(userKeyStore.biometricUserKeyCallCount, 1)
+        XCTAssertTrue(items.isEmpty)
+    }
+
     /// `emptyTrash()` permanently removes all trashed items and keeps the rest.
     func test_emptyTrash() async throws {
         try await subject.createVault(email: "user@example.com", password: "password123")

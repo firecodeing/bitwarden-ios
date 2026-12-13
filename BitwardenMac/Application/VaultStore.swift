@@ -8,6 +8,15 @@ final class VaultStore: ObservableObject {
     /// The service which manages the vault.
     private let service: VaultService
 
+    /// The user-configurable settings of the app.
+    private let settings: AppSettings
+
+    /// The service which copies values to the system pasteboard.
+    private let clipboard: ClipboardService
+
+    /// The service which locks the vault automatically.
+    let autoLock: AutoLockService
+
     /// The current state of the vault.
     @Published private(set) var state: VaultState = .locked
 
@@ -73,11 +82,24 @@ final class VaultStore: ObservableObject {
         service.isVaultCreated
     }
 
-    /// Initializes the store with the provided vault service.
+    /// Initializes the store with the provided services.
     ///
-    /// - Parameter service: The service which manages the vault.
-    init(service: VaultService = DefaultVaultService()) {
+    /// - Parameters:
+    ///   - service: The service which manages the vault.
+    ///   - settings: The user-configurable settings of the app.
+    ///   - clipboard: The service which copies values to the system pasteboard.
+    ///   - autoLock: The service which locks the vault automatically.
+    init(
+        service: VaultService = DefaultVaultService(),
+        settings: AppSettings = DefaultAppSettings(),
+        clipboard: ClipboardService? = nil,
+        autoLock: AutoLockService? = nil,
+    ) {
         self.service = service
+        self.settings = settings
+        self.clipboard = clipboard ?? DefaultClipboard(settings: settings)
+        self.autoLock = autoLock ?? AutoLockService()
+        self.autoLock.onLock = { [weak self] in self?.lock() }
         state = service.isVaultCreated ? .locked : .settingUp
     }
 
@@ -93,6 +115,7 @@ final class VaultStore: ObservableObject {
         }
         if await perform({ try await service.createVault(email: email, password: password) }) {
             state = .unlocked
+            startAutoLock()
         }
     }
 
@@ -100,7 +123,72 @@ final class VaultStore: ObservableObject {
     func unlock(password: String) async {
         if await perform({ try await service.unlock(password: password) }) {
             state = .unlocked
+            startAutoLock()
         }
+    }
+
+    /// Unlocks the vault by authenticating with biometrics.
+    func unlockWithBiometrics() async {
+        do {
+            try await service.unlockWithBiometrics()
+            try await refreshItems()
+            state = .unlocked
+            startAutoLock()
+        } catch let error as VaultServiceError {
+            alertError = error
+        } catch {
+            alertError = .biometryFailed
+        }
+    }
+
+    /// Evaluates biometric authentication and, on success, enables biometric unlock.
+    ///
+    /// - Parameter password: The master password, which is validated before biometrics are
+    ///   evaluated.
+    /// - Returns: Whether biometric unlock was enabled successfully.
+    func enableBiometricUnlock(password: String) async -> Bool {
+        do {
+            try await service.enableBiometricUnlock(password: password)
+            return true
+        } catch let error as VaultServiceError {
+            alertError = error
+            return false
+        } catch {
+            alertError = .biometryFailed
+            return false
+        }
+    }
+
+    /// Disables biometric unlock.
+    func disableBiometricUnlock() {
+        try? service.disableBiometricUnlock()
+    }
+
+    /// Whether biometric unlock is available on this device and the vault has been created.
+    var isBiometricUnlockAvailable: Bool {
+        service.isBiometricUnlockAvailable
+    }
+
+    /// Whether a biometric-protected copy of the user key has been stored.
+    var isBiometricUnlockEnabled: Bool {
+        service.isBiometricUnlockEnabled
+    }
+
+    /// The interval of inactivity after which the vault is locked automatically.
+    var autoLockTimeout: AutoLockTimeout {
+        get { settings.autoLockTimeout }
+        set {
+            settings.autoLockTimeout = newValue
+            if state == .unlocked {
+                autoLock.timeout = newValue
+            }
+        }
+    }
+
+    /// Whether sensitive clipboard values are cleared after a delay.
+    var isClipboardClearEnabled: Bool {
+        get { settings.isClipboardClearEnabled }
+        set { settings.isClipboardClearEnabled = newValue }
     }
 
     /// Locks the vault.
@@ -110,6 +198,7 @@ final class VaultStore: ObservableObject {
             items = []
             selectedItemID = nil
             state = .locked
+            autoLock.stop()
         }
     }
 
@@ -178,8 +267,20 @@ final class VaultStore: ObservableObject {
     }
 
     /// Copies the provided value to the system pasteboard.
-    func copyToPasteboard(_ value: String?) {
-        NSPasteboard.general.copyText(value)
+    ///
+    /// - Parameters:
+    ///   - value: The value to copy.
+    ///   - sensitive: Whether the value is sensitive, and should be cleared from the pasteboard
+    ///     after a delay when clipboard clearing is enabled in settings.
+    func copyValue(_ value: String?, sensitive: Bool = false) {
+        guard let value, !value.isEmpty else { return }
+        clipboard.copy(value, sensitive: sensitive)
+    }
+
+    /// Starts tracking activity for automatic locking.
+    private func startAutoLock() {
+        autoLock.timeout = settings.autoLockTimeout
+        autoLock.start()
     }
 
     /// The username of the currently selected login.

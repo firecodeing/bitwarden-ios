@@ -34,4 +34,23 @@ protocol VaultService: AnyObject {
 
     /// Empties the trash, permanently removing all deleted items.
     func emptyTrash() async throws
+
+    /// Whether biometric unlock is available on this device and the vault has been created.
+    var isBiometricUnlockAvailable: Bool { get }
+
+    /// Whether a biometric-protected copy of the user key has been stored.
+    var isBiometricUnlockEnabled: Bool { get }
+
+    /// Evaluates biometric authentication and, on success, stores a biometric-protected copy of
+    /// the user key.
+    ///
+    /// - Parameter password: The master password, which is validated before biometrics are
+    ///   evaluated.
+    func enableBiometricUnlock(password: String) async throws
+
+    /// Removes the biometric-protected copy of the user key.
+    func disableBiometricUnlock() throws
+
+    /// Unlocks the vault by authenticating with biometrics.
+    func unlockWithBiometrics() async throws
 }

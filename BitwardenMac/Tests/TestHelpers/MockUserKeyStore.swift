@@ -29,6 +29,24 @@ final class MockUserKeyStore: UserKeyStore {
     /// attempts.
     var masterPassword: String?
 
+    /// Whether biometric unlock is available on this device.
+    var isBiometricUnlockAvailable = false
+
+    /// The result returned by `enableBiometricUnlock(password:)`.
+    var enableBiometricUnlockResult: Result<Void, Error> = .success(())
+
+    /// The result returned by `biometricUserKey()`.
+    var biometricUserKeyResult: Result<String, Error> = .success(Self.exampleUserKey)
+
+    /// Whether a biometric-protected copy of the user key has been stored.
+    private(set) var isBiometricUnlockEnabledState = false
+
+    /// The passwords passed to `enableBiometricUnlock(password:)`.
+    private(set) var enableBiometricUnlockPasswords: [String] = []
+
+    /// The number of times `biometricUserKey()` was called.
+    private(set) var biometricUserKeyCallCount = 0
+
     /// A syntactically valid example user key: 64 bytes, base64-encoded.
     static let exampleUserKey = String(repeating: "A", count: 86) + "=="
 
@@ -53,5 +71,28 @@ final class MockUserKeyStore: UserKeyStore {
         hasMasterPassword = false
         email = nil
         masterPassword = nil
+        isBiometricUnlockEnabledState = false
+    }
+
+    var isBiometricUnlockEnabled: Bool {
+        isBiometricUnlockEnabledState
+    }
+
+    func enableBiometricUnlock(password: String) async throws {
+        enableBiometricUnlockPasswords.append(password)
+        guard password == masterPassword else {
+            throw VaultServiceError.incorrectPassword
+        }
+        if case .failure(let error) = enableBiometricUnlockResult { throw error }
+        isBiometricUnlockEnabledState = true
+    }
+
+    func disableBiometricUnlock() throws {
+        isBiometricUnlockEnabledState = false
+    }
+
+    func biometricUserKey() async throws -> String {
+        biometricUserKeyCallCount += 1
+        return try biometricUserKeyResult.get()
     }
 }

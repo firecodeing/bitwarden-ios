@@ -1,6 +1,7 @@
 import CommonCrypto
 import CryptoKit
 import Foundation
+import LocalAuthentication
 import Security
 
 /// The user key as stored in the keychain: a random salt and the user key sealed with a key
@@ -35,6 +36,9 @@ final class DefaultUserKeyStore: UserKeyStore {
     /// The keychain account identifier for the legacy master password item, which older builds
     /// stored in plaintext and which is removed whenever the vault's secrets are cleared.
     private static let legacyMasterPasswordAccount = "master-password"
+
+    /// The keychain account identifier for the biometric-protected user key item.
+    private static let biometricKeyAccount = "user-key-biometric"
 
     /// The keychain service identifier used for all items stored by this store.
     private let service: String
@@ -104,6 +108,88 @@ final class DefaultUserKeyStore: UserKeyStore {
         try deleteItem(account: Self.legacyMasterPasswordAccount)
         try deleteItem(account: Self.userKeyAccount)
         try deleteItem(account: Self.emailAccount)
+        try deleteItem(account: Self.biometricKeyAccount)
+    }
+
+    var isBiometricUnlockAvailable: Bool {
+        LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+    }
+
+    var isBiometricUnlockEnabled: Bool {
+        (try? biometricKeyExists()) == true
+    }
+
+    func enableBiometricUnlock(password: String) async throws {
+        let userKey = try self.userKey(password: password)
+        let context = LAContext()
+        let success = try await context.evaluatePolicy(
+            .deviceOwnerAuthenticationWithBiometrics,
+            localizedReason: String(
+                localized: "Authenticate to allow unlocking your vault with biometrics.",
+                comment: "Prompt reason when enabling biometric unlock.",
+            ),
+        )
+        guard success else {
+            throw VaultServiceError.biometryFailed
+        }
+        try writeBiometricKey(userKey)
+    }
+
+    func disableBiometricUnlock() throws {
+        try deleteItem(account: Self.biometricKeyAccount)
+    }
+
+    func biometricUserKey() async throws -> String {
+        guard let key = try readString(account: Self.biometricKeyAccount, context: LAContext()) else {
+            throw VaultServiceError.biometryUnavailable
+        }
+        return key
+    }
+
+    /// Writes a user key to the biometric keychain item without evaluating biometrics. This is
+    /// only used by unit tests to avoid interactive authentication prompts.
+    func writeBiometricKeyForTesting() throws {
+        try deleteItem(account: Self.biometricKeyAccount)
+        var query = baseQuery(account: Self.biometricKeyAccount)
+        query[kSecValueData as String] = Data("test-biometric-key".utf8)
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let status = SecItemAdd(query as CFDictionary, nil)
+        guard status == errSecSuccess else {
+            throw VaultServiceError.biometryFailed
+        }
+    }
+
+    /// Whether the biometric-protected user key item exists in the keychain. This performs a
+    /// metadata-only query which doesn't trigger a biometric authentication prompt.
+    private func biometricKeyExists() throws -> Bool {
+        var query = baseQuery(account: Self.biometricKeyAccount)
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        let status = SecItemCopyMatching(query as CFDictionary, nil)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw VaultServiceError.biometryFailed
+        }
+        return status == errSecSuccess
+    }
+
+    /// Writes the biometric-protected copy of the user key, which requires biometric
+    /// authentication to read.
+    ///
+    /// - Parameter userKey: The user key to protect.
+    private func writeBiometricKey(_ userKey: String) throws {
+        try deleteItem(account: Self.biometricKeyAccount)
+        var query = baseQuery(account: Self.biometricKeyAccount)
+        query[kSecValueData as String] = Data(userKey.utf8)
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        query[kSecAttrAccessControl as String] = SecAccessControlCreateWithFlags(
+            nil,
+            kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            .biometryCurrentSet,
+            nil,
+        )
+        let status = SecItemAdd(query as CFDictionary, nil)
+        guard status == errSecSuccess else {
+            throw VaultServiceError.biometryFailed
+        }
     }
 
     /// Derives a key-encryption key from the master password and salt using PBKDF2-HMAC-SHA256.
@@ -137,22 +223,33 @@ final class DefaultUserKeyStore: UserKeyStore {
     }
 
     /// Reads data from the keychain for the provided account.
-    private func readData(account: String) throws -> Data? {
+    ///
+    /// - Parameters:
+    ///   - account: The keychain account identifier to read.
+    ///   - context: An optional local authentication context, which is used to authenticate
+    ///     access-controlled items such as the biometric-protected user key.
+    private func readData(account: String, context: LAContext? = nil) throws -> Data? {
         var query = baseQuery(account: account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
+        if let context {
+            query[kSecUseAuthenticationContext as String] = context
+        }
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         guard status != errSecItemNotFound else { return nil }
         guard status == errSecSuccess, let data = result as? Data else {
+            if account == Self.biometricKeyAccount {
+                throw VaultServiceError.biometryFailed
+            }
             throw VaultServiceError.keychainUnavailable
         }
         return data
     }
 
     /// Reads a string from the keychain for the provided account.
-    private func readString(account: String) throws -> String? {
-        readData(account: account).flatMap { String(data: $0, encoding: .utf8) }
+    private func readString(account: String, context: LAContext? = nil) throws -> String? {
+        readData(account: account, context: context).flatMap { String(data: $0, encoding: .utf8) }
     }
 
     /// Writes data to the keychain for the provided account, replacing any existing item.

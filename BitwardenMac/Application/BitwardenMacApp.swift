@@ -81,7 +81,7 @@ struct BitwardenMacApp: App {
                 Divider()
 
                 Button {
-                    store.copyToPasteboard(store.selectedUsername)
+                    store.copyValue(store.selectedUsername)
                 } label: {
                     Text(String(localized: "Copy Username", comment: "Menu bar command to copy the selected login's username."))
                 }
@@ -89,7 +89,7 @@ struct BitwardenMacApp: App {
                 .disabled(store.selectedUsername == nil)
 
                 Button {
-                    store.copyToPasteboard(store.selectedPassword)
+                    store.copyValue(store.selectedPassword, sensitive: true)
                 } label: {
                     Text(String(localized: "Copy Password", comment: "Menu bar command to copy the selected login's password."))
                 }
@@ -99,6 +99,7 @@ struct BitwardenMacApp: App {
         }
         Settings {
             SettingsView()
+                .environmentObject(store)
         }
     }
 

@@ -38,5 +38,7 @@
 	<string>Copyright © 2026 Bitwarden Inc. All rights reserved.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>The app uses Face ID or Touch ID to unlock your vault.</string>
 </dict>
 </plist>
