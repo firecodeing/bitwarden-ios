@@ -58,7 +58,11 @@ struct ProfileResponseModel: Codable, Equatable {
 // MARK: - FolderResponseModel
 
 /// API response model for a user's folder.
-struct FolderResponseModel: Codable, Equatable {
+struct FolderResponseModel: JSONResponse, Equatable {
+    // MARK: Static Properties
+
+    static let decoder = JSONDecoder.pascalOrSnakeCaseDecoder
+
     // MARK: Properties
 
     /// The identifier for the folder.
