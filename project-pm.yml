@@ -103,6 +103,17 @@ schemes:
     build:
       targets:
         BitwardenMac: all
+        BitwardenMacTests: [test]
+    test:
+      commandLineArguments:
+        "-testing": true
+      environmentVariables:
+        TZ: UTC
+      gatherCoverageData: true
+      language: en
+      region: US
+      targets:
+        - BitwardenMacTests
   BitwardenNotificationExtension:
     build:
       targets:
@@ -326,6 +337,22 @@ targets:
         buildPhase: none
       - path: swiftgen-pm.yml
         buildPhase: none
+  BitwardenMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    settings:
+      base:
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/BitwardenMac.app/Contents/MacOS/BitwardenMac"
+        GENERATE_INFOPLIST_FILE: true
+    templates:
+      - TestTarget
+    templateAttributes:
+      sourcesPath: BitwardenMac
+    dependencies:
+      - target: BitwardenMac
+      - package: BitwardenSdk
+    randomExecutionOrder: true
   BitwardenNotificationExtension:
     type: app-extension
     platform: iOS

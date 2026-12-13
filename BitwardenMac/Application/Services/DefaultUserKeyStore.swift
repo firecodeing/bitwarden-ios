@@ -3,8 +3,8 @@ import Security
 
 /// The default `UserKeyStore` implementation backed by the keychain.
 final class DefaultUserKeyStore: UserKeyStore {
-    /// The keychain service identifier used for all items stored by this store.
-    private static let service = "com.bitwarden.mac.vault"
+    /// The default keychain service identifier used for all items stored by this store.
+    private static let defaultService = "com.bitwarden.mac.vault"
 
     /// The keychain account identifier for the master password item.
     private static let masterPasswordAccount = "master-password"
@@ -14,6 +14,17 @@ final class DefaultUserKeyStore: UserKeyStore {
 
     /// The keychain account identifier for the email item.
     private static let emailAccount = "email"
+
+    /// The keychain service identifier used for all items stored by this store.
+    private let service: String
+
+    /// Initializes the store.
+    ///
+    /// - Parameter service: The keychain service identifier used for all items stored by this
+    ///   store, which defaults to the production identifier.
+    init(service: String = DefaultUserKeyStore.defaultService) {
+        self.service = service
+    }
 
     var hasMasterPassword: Bool {
         (try? readString(account: Self.masterPasswordAccount)) != nil
@@ -92,7 +103,7 @@ final class DefaultUserKeyStore: UserKeyStore {
     private func baseQuery(account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Self.service,
+            kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
     }
