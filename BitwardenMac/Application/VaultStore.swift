@@ -39,6 +39,9 @@ final class VaultStore: ObservableObject {
     /// The error to display in an alert, if any.
     @Published var alertError: VaultServiceError?
 
+    /// Whether the keyboard shortcuts sheet is presented.
+    @Published var isShowingShortcutsSheet = false
+
     /// The vault item matching the current selection, if any.
     var selectedItem: VaultItem? {
         items.first { $0.id == selectedItemID }

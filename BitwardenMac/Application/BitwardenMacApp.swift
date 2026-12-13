@@ -35,6 +35,15 @@ struct BitwardenMacApp: App {
                 .keyboardShortcut("n", modifiers: .command)
                 .disabled(store.state != .unlocked)
             }
+            CommandGroup(after: .help) {
+                Button {
+                    store.isShowingShortcutsSheet = true
+                } label: {
+                    Text(String(localized: "Keyboard Shortcuts", comment: "Menu bar command to open the keyboard shortcuts sheet."))
+                }
+                .keyboardShortcut("/", modifiers: .command)
+                .disabled(store.state != .unlocked)
+            }
             CommandMenu(String(localized: "Vault", comment: "Title of the vault menu in the menu bar.")) {
                 Button {
                     store.lock()

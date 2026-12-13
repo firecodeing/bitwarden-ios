@@ -45,6 +45,9 @@ struct MainView: View {
         .sheet(item: $store.editingItem) { item in
             ItemFormSheet(store: store, item: item)
         }
+        .sheet(isPresented: $store.isShowingShortcutsSheet) {
+            KeyboardShortcutsView()
+        }
         .alert(
             String(localized: "An Error Occurred", comment: "Title for the vault error alert."),
             isPresented: Binding(
