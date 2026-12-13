@@ -83,7 +83,9 @@ struct ItemFormSheet: View {
                 Button {
                     Task {
                         await store.save(formState.vaultItem)
-                        dismiss()
+                        if store.alertError == nil {
+                            dismiss()
+                        }
                     }
                 } label: {
                     Text(isNewItem
@@ -103,36 +105,27 @@ struct ItemFormSheet: View {
     private var loginFields: some View {
         TextField(
             String(localized: "Username", comment: "Label for a login's username."),
-            text: Binding(
-                get: { formState.username ?? "" },
-                set: { formState.username = $0.isEmpty ? nil : $0 },
-            ),
+            text: binding(\.login.username),
         )
         .textContentType(.username)
         SecureField(
             String(localized: "Password", comment: "Label for a login's password."),
-            text: Binding(
-                get: { formState.password ?? "" },
-                set: { formState.password = $0.isEmpty ? nil : $0 },
-            ),
+            text: binding(\.login.password),
         )
         .textContentType(.newPassword)
         TextField(
             String(localized: "TOTP", comment: "Label for a login's TOTP code."),
-            text: Binding(
-                get: { formState.totp ?? "" },
-                set: { formState.totp = $0.isEmpty ? nil : $0 },
-            ),
+            text: binding(\.login.totp),
         )
-        ForEach(formState.uris.indices, id: \.self) { index in
+        ForEach(formState.login.uris.indices, id: \.self) { index in
             TextField(
                 String(localized: "URI", comment: "Label for a login's URI."),
-                text: $formState.uris[index],
+                text: $formState.login.uris[index],
             )
             .textContentType(.URL)
         }
         Button {
-            formState.uris.append("")
+            formState.login.uris.append("")
         } label: {
             Label(
                 String(localized: "Add URI", comment: "Button to add a URI to a login."),
@@ -145,54 +138,53 @@ struct ItemFormSheet: View {
     /// The card fields of the form.
     @ViewBuilder
     private var cardFields: some View {
-        optionalTextField(String(localized: "Cardholder Name", comment: "Label for a card's cardholder name."), \.cardholderName)
-        optionalSecureTextField(String(localized: "Number", comment: "Label for a card's number."), \.cardNumber)
-        optionalTextField(String(localized: "Brand", comment: "Label for a card's brand."), \.brand)
-        optionalTextField(String(localized: "Expiration Month", comment: "Label for a card's expiration month."), \.expMonth)
-        optionalTextField(String(localized: "Expiration Year", comment: "Label for a card's expiration year."), \.expYear)
-        optionalSecureTextField(String(localized: "Security Code", comment: "Label for a card's security code."), \.code)
+        optionalTextField(String(localized: "Cardholder Name", comment: "Label for a card's cardholder name."), \.card.cardholderName)
+        optionalSecureTextField(String(localized: "Number", comment: "Label for a card's number."), \.card.number)
+        optionalTextField(String(localized: "Brand", comment: "Label for a card's brand."), \.card.brand)
+        optionalTextField(String(localized: "Expiration Month", comment: "Label for a card's expiration month."), \.card.expMonth)
+        optionalTextField(String(localized: "Expiration Year", comment: "Label for a card's expiration year."), \.card.expYear)
+        optionalSecureTextField(String(localized: "Security Code", comment: "Label for a card's security code."), \.card.code)
     }
 
     /// The identity fields of the form.
     @ViewBuilder
     private var identityFields: some View {
-        optionalTextField(String(localized: "Title", comment: "Label for an identity's title."), \.title)
-        optionalTextField(String(localized: "First Name", comment: "Label for an identity's first name."), \.firstName)
-        optionalTextField(String(localized: "Middle Name", comment: "Label for an identity's middle name."), \.middleName)
-        optionalTextField(String(localized: "Last Name", comment: "Label for an identity's last name."), \.lastName)
-        optionalTextField(String(localized: "Company", comment: "Label for an identity's company."), \.company)
-        optionalTextField(String(localized: "Email", comment: "Label for an identity's email."), \.email)
-        optionalTextField(String(localized: "Phone", comment: "Label for an identity's phone number."), \.phone)
-        optionalTextField(String(localized: "Address", comment: "Label for an identity's address."), \.address1)
-        optionalTextField(String(localized: "City", comment: "Label for an identity's city."), \.city)
-        optionalTextField(String(localized: "State", comment: "Label for an identity's state."), \.state)
-        optionalTextField(String(localized: "Postal Code", comment: "Label for an identity's postal code."), \.postalCode)
-        optionalTextField(String(localized: "Country", comment: "Label for an identity's country."), \.country)
-        optionalSecureTextField(String(localized: "Social Security Number", comment: "Label for an identity's social security number."), \.ssn)
-        optionalTextField(String(localized: "Username", comment: "Label for an identity's username."), \.identityUsername)
-        optionalSecureTextField(String(localized: "Passport Number", comment: "Label for an identity's passport number."), \.passportNumber)
-        optionalSecureTextField(String(localized: "License Number", comment: "Label for an identity's license number."), \.licenseNumber)
+        optionalTextField(String(localized: "Title", comment: "Label for an identity's title."), \.identity.title)
+        optionalTextField(String(localized: "First Name", comment: "Label for an identity's first name."), \.identity.firstName)
+        optionalTextField(String(localized: "Middle Name", comment: "Label for an identity's middle name."), \.identity.middleName)
+        optionalTextField(String(localized: "Last Name", comment: "Label for an identity's last name."), \.identity.lastName)
+        optionalTextField(String(localized: "Company", comment: "Label for an identity's company."), \.identity.company)
+        optionalTextField(String(localized: "Email", comment: "Label for an identity's email."), \.identity.email)
+        optionalTextField(String(localized: "Phone", comment: "Label for an identity's phone number."), \.identity.phone)
+        optionalTextField(String(localized: "Address", comment: "Label for an identity's address."), \.identity.address1)
+        optionalTextField(String(localized: "City", comment: "Label for an identity's city."), \.identity.city)
+        optionalTextField(String(localized: "State", comment: "Label for an identity's state."), \.identity.state)
+        optionalTextField(String(localized: "Postal Code", comment: "Label for an identity's postal code."), \.identity.postalCode)
+        optionalTextField(String(localized: "Country", comment: "Label for an identity's country."), \.identity.country)
+        optionalSecureTextField(String(localized: "Social Security Number", comment: "Label for an identity's social security number."), \.identity.ssn)
+        optionalTextField(String(localized: "Username", comment: "Label for an identity's username."), \.identity.username)
+        optionalSecureTextField(String(localized: "Passport Number", comment: "Label for an identity's passport number."), \.identity.passportNumber)
+        optionalSecureTextField(String(localized: "License Number", comment: "Label for an identity's license number."), \.identity.licenseNumber)
+    }
+
+    /// Creates a text binding for the provided optional string path in the form state, mapping
+    /// empty text back to `nil`.
+    ///
+    /// - Parameter keyPath: The path of the value in the form state.
+    private func binding(_ keyPath: WritableKeyPath<ItemFormState, String?>) -> Binding<String> {
+        Binding(
+            get: { formState[keyPath: keyPath] ?? "" },
+            set: { formState[keyPath: keyPath] = $0.isEmpty ? nil : $0 },
+        )
     }
 
     /// Adds a text field bound to an optional value in the form state.
     private func optionalTextField(_ title: String, _ keyPath: WritableKeyPath<ItemFormState, String?>) -> some View {
-        TextField(
-            title,
-            text: Binding(
-                get: { formState[keyPath: keyPath] ?? "" },
-                set: { formState[keyPath: keyPath] = $0.isEmpty ? nil : $0 },
-            ),
-        )
+        TextField(title, text: binding(keyPath))
     }
 
     /// Adds a secure text field bound to an optional value in the form state.
     private func optionalSecureTextField(_ title: String, _ keyPath: WritableKeyPath<ItemFormState, String?>) -> some View {
-        SecureField(
-            title,
-            text: Binding(
-                get: { formState[keyPath: keyPath] ?? "" },
-                set: { formState[keyPath: keyPath] = $0.isEmpty ? nil : $0 },
-            ),
-        )
+        SecureField(title, text: binding(keyPath))
     }
 }

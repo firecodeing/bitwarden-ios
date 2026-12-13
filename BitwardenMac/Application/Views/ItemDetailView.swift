@@ -328,8 +328,7 @@ struct ItemDetailView: View {
                         .lineLimit(1)
                 }
                 Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(uri, forType: .string)
+                    NSPasteboard.general.copyText(uri)
                 } label: {
                     Image(systemName: "doc.on.doc")
                 }

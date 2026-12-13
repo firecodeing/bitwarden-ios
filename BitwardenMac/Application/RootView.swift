@@ -1,7 +1,5 @@
 import SwiftUI
 
-import SwiftUI
-
 /// The root view of the macOS app, which gates the vault behind the unlock flow.
 struct RootView: View {
     /// The store backing the app.

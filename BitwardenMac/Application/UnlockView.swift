@@ -112,43 +112,16 @@ struct UnlockView: View {
     /// Submits the form.
     private func submit() {
         errorMessage = nil
-        switch mode {
-        case .setUp:
-            guard !password.isEmpty else {
-                errorMessage = String(localized: "A master password is required.", comment: "Message for the empty password error.")
-                return
-            }
-            guard password == confirmPassword else {
-                errorMessage = String(localized: "The passwords do not match.", comment: "Message for the password mismatch error.")
-                return
-            }
-            Task {
+        Task {
+            switch mode {
+            case .setUp:
                 await store.createVault(email: email, password: password, confirmPassword: confirmPassword)
-                if let error = store.alertError {
-                    errorMessage = localizedError(error)
-                }
-            }
-        case .unlock:
-            Task {
+            case .unlock:
                 await store.unlock(password: password)
-                if let error = store.alertError {
-                    errorMessage = localizedError(error)
-                }
             }
-        }
-    }
-
-    /// A localized description for a vault service error.
-    private func localizedError(_ error: VaultServiceError) -> String {
-        switch error {
-        case .vaultLocked:
-            String(localized: "The vault is locked.", comment: "Message for the vault locked error.")
-        case .incorrectPassword:
-            String(localized: "The master password is incorrect.", comment: "Message for the incorrect password error.")
-        case .emptyPassword:
-            String(localized: "A master password is required.", comment: "Message for the empty password error.")
-        case .passwordMismatch:
-            String(localized: "The passwords do not match.", comment: "Message for the password mismatch error.")
+            if let error = store.alertError {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 }

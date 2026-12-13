@@ -61,7 +61,7 @@ struct MainView: View {
         ) {
             Button(String(localized: "OK", comment: "Button to dismiss the vault error alert."), role: .cancel) {}
         } message: {
-            Text(store.alertError.map(errorDescription) ?? "")
+            Text(store.alertError?.localizedDescription ?? "")
         }
     }
 
@@ -76,20 +76,6 @@ struct MainView: View {
                 systemImage: "doc.text.magnifyingglass",
                 message: String(localized: "Select an item to see its details.", comment: "Description for the empty vault detail view."),
             )
-        }
-    }
-
-    /// A localized description for a vault service error.
-    private func errorDescription(_ error: VaultServiceError) -> String {
-        switch error {
-        case .vaultLocked:
-            String(localized: "The vault is locked.", comment: "Message for the vault locked error.")
-        case .incorrectPassword:
-            String(localized: "The master password is incorrect.", comment: "Message for the incorrect password error.")
-        case .emptyPassword:
-            String(localized: "A master password is required.", comment: "Message for the empty password error.")
-        case .passwordMismatch:
-            String(localized: "The passwords do not match.", comment: "Message for the password mismatch error.")
         }
     }
 }

@@ -14,8 +14,7 @@ struct CopyableField: View {
                 Text(value)
                     .textSelection(.enabled)
                 Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(value, forType: .string)
+                    NSPasteboard.general.copyText(value)
                 } label: {
                     Image(systemName: "doc.on.doc")
                 }

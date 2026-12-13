@@ -1,3 +1,4 @@
+import Security
 import XCTest
 
 @testable import BitwardenMac
@@ -34,7 +35,7 @@ class DefaultUserKeyStoreTests: BitwardenMacTestCase {
         XCTAssertFalse(subject.hasMasterPassword)
     }
 
-    /// `createVault(email:password:)` stores the master password and email and generates a user key.
+    /// `createVault(email:password:)` stores the email and an encrypted user key.
     func test_createVault() throws {
         try subject.createVault(email: "user@example.com", password: "password123")
 
@@ -67,6 +68,26 @@ class DefaultUserKeyStoreTests: BitwardenMacTestCase {
         XCTAssertThrowsError(try subject.userKey(password: "password123")) { error in
             XCTAssertEqual(error as? VaultServiceError, .vaultLocked)
         }
+    }
+
+    /// `createVault(email:password:)` never stores the master password in the keychain in
+    /// plaintext.
+    func test_createVault_doesNotStorePlaintextPassword() throws {
+        try subject.createVault(email: "user@example.com", password: "password123")
+
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll,
+        ]
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        XCTAssertEqual(status, errSecSuccess)
+        let items = (result as? [[String: Any]]) ?? []
+        XCTAssertGreaterThan(items.count, 0)
+        let storedData = items.compactMap { $0[kSecValueData as String] as? Data }.reduce(Data(), +)
+        XCTAssertNil(String(data: storedData, encoding: .utf8)?.range(of: "password123"))
     }
 
     /// `removeAll()` clears the master password, email, and user key.

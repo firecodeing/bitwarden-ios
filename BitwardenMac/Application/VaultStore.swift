@@ -91,27 +91,15 @@ final class VaultStore: ObservableObject {
             alertError = .passwordMismatch
             return
         }
-        do {
-            try await service.createVault(email: email, password: password)
-            try await refreshItems()
+        if await perform({ try await service.createVault(email: email, password: password) }) {
             state = .unlocked
-        } catch let error as VaultServiceError {
-            alertError = error
-        } catch {
-            alertError = .vaultLocked
         }
     }
 
     /// Unlocks the vault with the provided master password.
     func unlock(password: String) async {
-        do {
-            try await service.unlock(password: password)
-            try await refreshItems()
+        if await perform({ try await service.unlock(password: password) }) {
             state = .unlocked
-        } catch let error as VaultServiceError {
-            alertError = error
-        } catch {
-            alertError = .vaultLocked
         }
     }
 
@@ -127,68 +115,31 @@ final class VaultStore: ObservableObject {
 
     /// Saves the provided vault item and refreshes the item list.
     func save(_ item: VaultItem) async {
-        do {
-            try await service.save(item)
-            try await refreshItems()
-        } catch let error as VaultServiceError {
-            alertError = error
-        } catch {
-            alertError = .vaultLocked
-        }
+        await perform { try await service.save(item) }
     }
 
     /// Moves the provided item to the trash.
     func trash(_ item: VaultItem) async {
-        do {
-            try await service.delete(id: item.id)
-            try await refreshItems()
-            if selectedItemID == item.id {
-                selectedItemID = nil
-            }
-        } catch let error as VaultServiceError {
-            alertError = error
-        } catch {
-            alertError = .vaultLocked
+        if await perform({ try await service.delete(id: item.id) }), selectedItemID == item.id {
+            selectedItemID = nil
         }
     }
 
     /// Restores the provided item from the trash.
     func restore(_ item: VaultItem) async {
-        do {
-            try await service.restore(id: item.id)
-            try await refreshItems()
-        } catch let error as VaultServiceError {
-            alertError = error
-        } catch {
-            alertError = .vaultLocked
-        }
+        await perform { try await service.restore(id: item.id) }
     }
 
     /// Permanently deletes the provided item.
     func deletePermanently(_ item: VaultItem) async {
-        do {
-            try await service.deletePermanently(id: item.id)
-            try await refreshItems()
-            if selectedItemID == item.id {
-                selectedItemID = nil
-            }
-        } catch let error as VaultServiceError {
-            alertError = error
-        } catch {
-            alertError = .vaultLocked
+        if await perform({ try await service.deletePermanently(id: item.id) }), selectedItemID == item.id {
+            selectedItemID = nil
         }
     }
 
     /// Empties the trash.
     func emptyTrash() async {
-        do {
-            try await service.emptyTrash()
-            try await refreshItems()
-        } catch let error as VaultServiceError {
-            alertError = error
-        } catch {
-            alertError = .vaultLocked
-        }
+        await perform { try await service.emptyTrash() }
     }
 
     /// Presents the add item sheet for the provided category, defaulting to the category
@@ -228,9 +179,7 @@ final class VaultStore: ObservableObject {
 
     /// Copies the provided value to the system pasteboard.
     func copyToPasteboard(_ value: String?) {
-        guard let value, !value.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(value, forType: .string)
+        NSPasteboard.general.copyText(value)
     }
 
     /// The username of the currently selected login.
@@ -263,6 +212,25 @@ final class VaultStore: ObservableObject {
             return
         }
         selectedItemID = filteredItems.first?.id
+    }
+
+    /// Runs the provided vault operation, refreshing the item list on success and surfacing any
+    /// thrown error in an alert.
+    ///
+    /// - Parameter operation: The operation to run.
+    /// - Returns: Whether the operation completed successfully.
+    @discardableResult
+    private func perform(_ operation: () async throws -> Void) async -> Bool {
+        do {
+            try await operation()
+            try await refreshItems()
+            return true
+        } catch let error as VaultServiceError {
+            alertError = error
+        } catch {
+            alertError = .vaultLocked
+        }
+        return false
     }
 
     /// Refreshes the decrypted item list from the service.
