@@ -50,6 +50,10 @@ schemes:
     build:
       targets:
         BitwardenSdkMocks: all
+  BitwardenResourcesMac:
+    build:
+      targets:
+        BitwardenResourcesMac: all
   Networking:
     build:
       targets:
@@ -265,6 +269,19 @@ targets:
         optional: true
     dependencies:
       - package: BitwardenSdk
+  BitwardenResourcesMac:
+    type: framework
+    platform: macOS
+    configFiles:
+      Debug: Configs/BitwardenResources-Debug.xcconfig
+      Release: Configs/BitwardenResources-Release.xcconfig
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: true
+        INFOPLIST_FILE: BitwardenResources/Info.plist
+    sources:
+      - path: BitwardenResources/Resources.swift
+      - path: BitwardenResources/Colors.xcassets
   Networking:
     type: framework
     platform: iOS

@@ -2,6 +2,7 @@ options:
   createIntermediateGroups: true
   deploymentTarget:
     iOS: 15.0
+    macOS: 13.0
     watchOS: 9.0
   groupSortPosition: top
   usesTabs: false
@@ -11,10 +12,13 @@ include:
   - path: Configs/local-sdk.yml
     relativePaths: false
     enable: ${LOCAL_SDK}
+  - path: Configs/local-sdk-swift.yml
+    relativePaths: false
+    enable: ${LOCAL_SDK_SWIFT}
 packages:
   BitwardenSdk:
-    url: https://github.com/bitwarden/sdk-swift
-    revision: a1344e32c2b8937bfb05c27a549b87f025a02eba # 4.0.0-10167-569e775
+    url: https://github.com/firecodeing/bitwarden-sdk-swift
+    revision: 1cbb6ff19ce3ec3628148f9746705c6cb253c0c2 # macos-support-4.0.0-10167 (based on fork main 4.0.0-10296-3bc9600)
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     exactVersion: 13.2.0
