@@ -314,6 +314,8 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: BitwardenMac/Application/Support/Info.plist
+    dependencies:
+      - package: BitwardenSdk
     templates:
       - CommonTarget
     templateAttributes:
