@@ -23,9 +23,45 @@ final class VaultStore: ObservableObject {
     /// All decrypted vault items.
     @Published private(set) var items: [VaultItem] = []
 
+    /// All decrypted vault folders.
+    @Published private(set) var folders: [VaultFolder] = []
+
     /// The category currently selected in the sidebar.
     @Published var selectedSidebarCategory: SidebarCategory = .allItems {
         didSet { syncSelection() }
+    }
+
+    /// The identifier of the folder currently selected in the sidebar, if any. When set, the
+    /// category selection is retained so it can be restored when the folder is deselected.
+    @Published var selectedFolderID: String? {
+        didSet { syncSelection() }
+    }
+
+    /// The item currently selected in the sidebar: either a category or a folder.
+    var selectedSidebarItem: SidebarSelection {
+        get {
+            selectedFolderID.map(SidebarSelection.folder) ?? .category(selectedSidebarCategory)
+        }
+        set {
+            switch newValue {
+            case .category(let category):
+                selectedFolderID = nil
+                selectedSidebarCategory = category
+            case .folder(let id):
+                selectedFolderID = id
+            }
+        }
+    }
+
+    /// The title displayed for the current sidebar selection.
+    var selectedTitle: String {
+        switch selectedSidebarItem {
+        case .category(let category):
+            category.localizedTitle
+        case .folder(let id):
+            folders.first { $0.id == id }?.name
+                ?? String(localized: "Folder", comment: "Fallback title for a missing folder.")
+        }
     }
 
     /// The identifier of the vault item currently selected in the list.
@@ -51,6 +87,9 @@ final class VaultStore: ObservableObject {
     /// Whether the keyboard shortcuts sheet is presented.
     @Published var isShowingShortcutsSheet = false
 
+    /// The folder form to present in a sheet, if any.
+    @Published var folderForm: FolderForm?
+
     /// Whether a sync with the server is in progress.
     @Published private(set) var isSyncing = false
 
@@ -59,10 +98,15 @@ final class VaultStore: ObservableObject {
         items.first { $0.id == selectedItemID }
     }
 
-    /// The vault items matching the current sidebar category and search text.
+    /// The vault items matching the current sidebar selection and search text.
     var filteredItems: [VaultItem] {
         items
-            .filter { selectedSidebarCategory.contains($0) }
+            .filter { item in
+                if let selectedFolderID {
+                    return item.folderId == selectedFolderID && item.deletedDate == nil
+                }
+                return selectedSidebarCategory.contains(item)
+            }
             .filter { item in
                 guard !searchText.isEmpty else { return true }
                 return item.name.localizedCaseInsensitiveContains(searchText)
@@ -79,6 +123,18 @@ final class VaultStore: ObservableObject {
         }
         return counts
     }
+
+    /// The number of items in each folder, excluding the trash.
+    var folderItemCounts: [String: Int] {
+        var counts: [String: Int] = [:]
+        for item in items where item.deletedDate == nil {
+            if let folderId = item.folderId {
+                counts[folderId, default: 0] += 1
+            }
+        }
+        return counts
+    }
+
 
     /// Whether the user is signed in to a Bitwarden account.
     var isSignedIn: Bool {
@@ -178,6 +234,7 @@ final class VaultStore: ObservableObject {
             try await refreshItems()
         } catch {
             items = []
+            folders = []
         }
     }
 
@@ -187,6 +244,45 @@ final class VaultStore: ObservableObject {
         isSyncing = true
         defer { isSyncing = false }
         await perform { try await service.sync() }
+    }
+
+    /// Creates a folder with the provided name and refreshes the folder list.
+    ///
+    /// - Parameter name: The name of the folder to create.
+    /// - Returns: Whether the folder was created successfully.
+    ///
+    @discardableResult
+    func createFolder(named name: String) async -> Bool {
+        await performFolderOperation { try await self.service.createFolder(named: name) }
+    }
+
+    /// Renames the provided folder and refreshes the folder list.
+    ///
+    /// - Parameters:
+    ///   - folder: The folder to rename.
+    ///   - name: The new name of the folder.
+    /// - Returns: Whether the folder was renamed successfully.
+    ///
+    @discardableResult
+    func renameFolder(_ folder: VaultFolder, to name: String) async -> Bool {
+        await performFolderOperation { try await self.service.renameFolder(id: folder.id, to: name) }
+    }
+
+    /// Deletes the provided folder and refreshes the folder list. Items in the folder are moved
+    /// out of it.
+    ///
+    /// - Parameter folder: The folder to delete.
+    /// - Returns: Whether the folder was deleted successfully.
+    ///
+    @discardableResult
+    func deleteFolder(_ folder: VaultFolder) async -> Bool {
+        if await performFolderOperation({ try await self.service.deleteFolder(id: folder.id) }) {
+            if selectedFolderID == folder.id {
+                selectedFolderID = nil
+            }
+            return true
+        }
+        return false
     }
 
     /// Evaluates biometric authentication and, on success, enables biometric unlock.
@@ -244,7 +340,9 @@ final class VaultStore: ObservableObject {
         Task {
             await service.lock()
             items = []
+            folders = []
             selectedItemID = nil
+            selectedFolderID = nil
             state = .locked
             autoLock.stop()
         }
@@ -355,8 +453,13 @@ final class VaultStore: ObservableObject {
     }
 
     /// Selects the first visible item when the current selection is missing from the list,
-    /// matching the behavior of the selection following category and search changes.
+    /// matching the behavior of the selection following category and search changes. Deselects
+    /// the folder when it no longer exists.
     private func syncSelection() {
+        if let selectedFolderID, !folders.contains(where: { $0.id == selectedFolderID }) {
+            self.selectedFolderID = nil
+            return
+        }
         if let selectedItemID, filteredItems.contains(where: { $0.id == selectedItemID }) {
             return
         }
@@ -382,9 +485,35 @@ final class VaultStore: ObservableObject {
         return false
     }
 
+    /// Runs the provided folder operation, refreshing the item and folder lists on success and
+    /// surfacing any thrown error in an alert.
+    ///
+    /// - Parameter operation: The operation to run.
+    /// - Returns: Whether the operation completed successfully.
+    @discardableResult
+    private func performFolderOperation(_ operation: () async throws -> Void) async -> Bool {
+        guard await perform(operation) else { return false }
+        do {
+            try await refreshFolders()
+        } catch let error as VaultServiceError {
+            alertError = error
+            return false
+        } catch {
+            alertError = .vaultLocked
+            return false
+        }
+        return true
+    }
+
     /// Refreshes the decrypted item list from the service.
     private func refreshItems() async throws {
         items = try await service.items()
+        try await refreshFolders()
         syncSelection()
+    }
+
+    /// Refreshes the decrypted folder list from the service.
+    private func refreshFolders() async throws {
+        folders = try await service.folders()
     }
 }

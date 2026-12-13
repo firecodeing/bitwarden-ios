@@ -109,7 +109,7 @@ struct BitwardenMacApp: App {
         ForEach(Array(SidebarCategory.allCases.enumerated()), id: \.element.id) { index, category in
             Button {
                 if store.state == .unlocked {
-                    store.selectedSidebarCategory = category
+                    store.selectedSidebarItem = .category(category)
                 }
             } label: {
                 Text(category.localizedTitle)

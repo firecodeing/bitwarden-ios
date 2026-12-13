@@ -27,6 +27,28 @@ protocol APIClient: AnyObject {
     /// - Returns: The user's vault data.
     ///
     func sync() async throws -> SyncResponseModel
+
+    /// Creates a folder for the signed-in user.
+    ///
+    /// - Parameter folder: The request model for the folder to create.
+    /// - Returns: The folder as returned by the server.
+    ///
+    func createFolder(_ folder: FolderRequestModel) async throws -> FolderResponseModel
+
+    /// Updates a folder for the signed-in user.
+    ///
+    /// - Parameters:
+    ///   - id: The identifier of the folder to update.
+    ///   - folder: The request model for the folder's new value.
+    /// - Returns: The folder as returned by the server.
+    ///
+    func updateFolder(id: String, folder: FolderRequestModel) async throws -> FolderResponseModel
+
+    /// Deletes a folder for the signed-in user.
+    ///
+    /// - Parameter id: The identifier of the folder to delete.
+    ///
+    func deleteFolder(id: String) async throws
 }
 
 // MARK: - DefaultAPIClient
@@ -113,6 +135,18 @@ final class DefaultAPIClient: APIClient {
 
     func sync() async throws -> SyncResponseModel {
         try await apiService.send(SyncRequest())
+    }
+
+    func createFolder(_ folder: FolderRequestModel) async throws -> FolderResponseModel {
+        try await apiService.send(CreateFolderRequest(requestModel: folder))
+    }
+
+    func updateFolder(id: String, folder: FolderRequestModel) async throws -> FolderResponseModel {
+        try await apiService.send(UpdateFolderRequest(id: id, requestModel: folder))
+    }
+
+    func deleteFolder(id: String) async throws {
+        _ = try await apiService.send(DeleteFolderRequest(id: id))
     }
 
     // MARK: Private Methods

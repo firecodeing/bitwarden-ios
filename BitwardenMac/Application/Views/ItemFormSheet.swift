@@ -49,6 +49,7 @@ struct ItemFormSheet: View {
                         String(localized: "Name", comment: "Label for a vault item's name."),
                         text: $formState.name,
                     )
+                    folderPicker
                     if category == .login {
                         loginFields
                     } else if category == .card {
@@ -98,6 +99,20 @@ struct ItemFormSheet: View {
             .padding()
         }
         .frame(width: 480, height: 520)
+    }
+
+    /// The picker for the folder containing the item.
+    private var folderPicker: some View {
+        Picker(
+            String(localized: "Folder", comment: "Label for a vault item's folder."),
+            selection: $formState.folderId,
+        ) {
+            Text(String(localized: "No Folder", comment: "Option for a vault item not in any folder."))
+                .tag(String?.none)
+            ForEach(store.folders) { folder in
+                Text(folder.name).tag(String?.some(folder.id))
+            }
+        }
     }
 
     /// The login fields of the form.

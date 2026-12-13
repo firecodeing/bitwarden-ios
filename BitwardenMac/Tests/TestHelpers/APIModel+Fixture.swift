@@ -123,16 +123,33 @@ extension CipherDetailsResponseModel {
     }
 }
 
+// MARK: - FolderResponseModel Fixtures
+
+extension FolderResponseModel {
+    /// A fixture for a folder from the sync response.
+    static func fixture(
+        id: String = "folder-1",
+        name: String = "2.Folder|AAA=",
+    ) -> FolderResponseModel {
+        FolderResponseModel(
+            id: id,
+            name: name,
+            revisionDate: Date(timeIntervalSince1970: 1_700_000_000),
+        )
+    }
+}
+
 // MARK: - SyncResponseModel Fixtures
 
 extension SyncResponseModel {
     /// A fixture for a sync response.
     static func fixture(
         ciphers: [CipherDetailsResponseModel] = [],
+        folders: [FolderResponseModel] = [],
     ) -> SyncResponseModel {
         SyncResponseModel(
             ciphers: ciphers,
-            folders: [],
+            folders: folders,
             profile: ProfileResponseModel(
                 email: "user@example.com",
                 premium: false,

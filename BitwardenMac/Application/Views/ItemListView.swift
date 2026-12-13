@@ -8,9 +8,17 @@ struct ItemListView: View {
     /// The categories used to group items when showing all items.
     private let groupedCategories: [VaultItemCategory] = [.login, .card, .identity, .secureNote]
 
+    /// The category filter of the toolbar, which deselects the folder when changed.
+    private var categoryFilter: Binding<SidebarCategory> {
+        Binding(
+            get: { store.selectedFolderID == nil ? store.selectedSidebarCategory : .allItems },
+            set: { store.selectedSidebarItem = .category($0) },
+        )
+    }
+
     var body: some View {
         List(selection: $store.selectedItemID) {
-            if store.selectedSidebarCategory == .allItems {
+            if store.selectedFolderID == nil, store.selectedSidebarCategory == .allItems {
                 ForEach(groupedCategories) { category in
                     itemSection(category.localizedTitle, items: items(in: category))
                 }
@@ -33,7 +41,7 @@ struct ItemListView: View {
             ToolbarItem {
                 Picker(
                     String(localized: "Category", comment: "Label for the category filter in the item list toolbar."),
-                    selection: $store.selectedSidebarCategory,
+                    selection: categoryFilter,
                 ) {
                     Text(String(localized: "All Categories", comment: "Option to show all item categories."))
                         .tag(SidebarCategory.allItems)
