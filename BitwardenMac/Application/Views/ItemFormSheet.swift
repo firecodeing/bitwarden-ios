@@ -112,6 +112,7 @@ struct ItemFormSheet: View {
             String(localized: "Password", comment: "Label for a login's password."),
             text: binding(\.login.password),
         )
+        .textContentType(.newPassword)
         TextField(
             String(localized: "TOTP", comment: "Label for a login's TOTP code."),
             text: binding(\.login.totp),
