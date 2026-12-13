@@ -19,4 +19,23 @@ protocol UserKeyStore: AnyObject {
 
     /// Removes all vault secrets from the keychain.
     func removeAll() throws
+
+    /// Whether biometric unlock is available on this device.
+    var isBiometricUnlockAvailable: Bool { get }
+
+    /// Whether a biometric-protected copy of the user key has been stored.
+    var isBiometricUnlockEnabled: Bool { get }
+
+    /// Evaluates biometric authentication and, on success, stores a biometric-protected copy of
+    /// the user key.
+    ///
+    /// - Parameter password: The master password, which is validated before biometrics are
+    ///   evaluated.
+    func enableBiometricUnlock(password: String) async throws
+
+    /// Removes the biometric-protected copy of the user key.
+    func disableBiometricUnlock() throws
+
+    /// Returns the user key after authenticating with biometrics.
+    func biometricUserKey() async throws -> String
 }

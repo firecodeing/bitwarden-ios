@@ -8,13 +8,20 @@ struct CopyableField: View {
     /// The value of the field.
     let value: String
 
+    /// Whether the value is sensitive, and should be cleared from the pasteboard after a delay
+    /// when clipboard clearing is enabled in settings.
+    var sensitive = false
+
+    /// The store backing the app.
+    @EnvironmentObject private var store: VaultStore
+
     var body: some View {
         LabeledContent {
             HStack {
                 Text(value)
                     .textSelection(.enabled)
                 Button {
-                    NSPasteboard.general.copyText(value)
+                    store.copyValue(value, sensitive: sensitive)
                 } label: {
                     Image(systemName: "doc.on.doc")
                 }

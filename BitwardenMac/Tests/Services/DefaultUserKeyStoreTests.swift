@@ -99,4 +99,72 @@ class DefaultUserKeyStoreTests: BitwardenMacTestCase {
         XCTAssertFalse(subject.hasMasterPassword)
         XCTAssertNil(subject.email)
     }
+
+    /// `removeAll()` also clears the biometric-protected user key.
+    func test_removeAll_clearsBiometricKey() throws {
+        try subject.createVault(email: "user@example.com", password: "password123")
+        guard subject.isBiometricUnlockAvailable else {
+            throw XCTSkip("Biometric authentication isn't available on this device.")
+        }
+        try subject.writeBiometricKeyForTesting()
+
+        try subject.removeAll()
+
+        XCTAssertFalse(subject.isBiometricUnlockEnabled)
+    }
+
+    /// `isBiometricUnlockEnabled` is `false` before biometric unlock is set up.
+    func test_isBiometricUnlockEnabled_initiallyFalse() {
+        XCTAssertFalse(subject.isBiometricUnlockEnabled)
+    }
+
+    /// `disableBiometricUnlock()` succeeds when biometric unlock isn't set up.
+    func test_disableBiometricUnlock_withoutSetup() throws {
+        XCTAssertNoThrow(try subject.disableBiometricUnlock())
+    }
+
+    /// `enableBiometricUnlock(password:)` throws `incorrectPassword` for a mismatching password
+    /// before evaluating biometrics.
+    func test_enableBiometricUnlock_incorrectPassword() async {
+        try? subject.createVault(email: "user@example.com", password: "password123")
+
+        await assertAsyncThrows(error: VaultServiceError.incorrectPassword) {
+            try await subject.enableBiometricUnlock(password: "wrong-password")
+        }
+        XCTAssertFalse(subject.isBiometricUnlockEnabled)
+    }
+
+    /// `enableBiometricUnlock(password:)` stores a biometric-protected user key when biometrics
+    /// are available and authentication succeeds.
+    func test_enableBiometricUnlock_success() async throws {
+        try subject.createVault(email: "user@example.com", password: "password123")
+        guard subject.isBiometricUnlockAvailable else {
+            throw XCTSkip("Biometric authentication isn't available on this device.")
+        }
+
+        try await subject.enableBiometricUnlock(password: "password123")
+
+        XCTAssertTrue(subject.isBiometricUnlockEnabled)
+    }
+
+    /// `biometricUserKey()` returns the stored user key after biometric authentication.
+    func test_biometricUserKey() async throws {
+        try subject.createVault(email: "user@example.com", password: "password123")
+        guard subject.isBiometricUnlockAvailable else {
+            throw XCTSkip("Biometric authentication isn't available on this device.")
+        }
+        try await subject.enableBiometricUnlock(password: "password123")
+
+        let userKey = try await subject.biometricUserKey()
+
+        let expected = try subject.userKey(password: "password123")
+        XCTAssertEqual(userKey, expected)
+    }
+
+    /// `biometricUserKey()` throws `biometryUnavailable` when no biometric key is stored.
+    func test_biometricUserKey_withoutSetup() async {
+        await assertAsyncThrows(error: VaultServiceError.biometryUnavailable) {
+            try await subject.biometricUserKey()
+        }
+    }
 }

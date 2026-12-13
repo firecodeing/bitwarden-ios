@@ -95,9 +95,30 @@ final class DefaultVaultService: VaultService {
         try writeCiphers(try cipherStore.read().filter { $0.deletedDate == nil })
     }
 
-    /// Initializes the SDK client's user crypto with the user key matching the provided password.
-    private func initializeCrypto(password: String) async throws {
-        let userKey = try userKeyStore.userKey(password: password)
+    var isBiometricUnlockAvailable: Bool {
+        userKeyStore.isBiometricUnlockAvailable && isVaultCreated
+    }
+
+    var isBiometricUnlockEnabled: Bool {
+        userKeyStore.isBiometricUnlockEnabled
+    }
+
+    func enableBiometricUnlock(password: String) async throws {
+        guard isVaultCreated else { throw VaultServiceError.vaultLocked }
+        try await userKeyStore.enableBiometricUnlock(password: password)
+    }
+
+    func disableBiometricUnlock() throws {
+        try userKeyStore.disableBiometricUnlock()
+    }
+
+    func unlockWithBiometrics() async throws {
+        let userKey = try await userKeyStore.biometricUserKey()
+        try await initializeCrypto(userKey: userKey)
+    }
+
+    /// Initializes the SDK client's user crypto with the provided user key.
+    private func initializeCrypto(userKey: String) async throws {
         let client = Client(settings: ClientSettings(
             identityUrl: "https://identity.bitwarden.com",
             apiUrl: "https://api.bitwarden.com",
@@ -111,6 +132,11 @@ final class DefaultVaultService: VaultService {
             method: .decryptedKey(decryptedUserKey: userKey),
         ))
         self.client = client
+    }
+
+    /// Initializes the SDK client's user crypto with the user key matching the provided password.
+    private func initializeCrypto(password: String) async throws {
+        try await initializeCrypto(userKey: try userKeyStore.userKey(password: password))
     }
 
     /// Returns the SDK client, throwing if the vault is locked.
