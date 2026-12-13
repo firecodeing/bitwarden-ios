@@ -22,6 +22,18 @@ enum VaultServiceError: Error, Equatable {
 
     /// Biometric authentication failed or was canceled by the user.
     case biometryFailed
+
+    /// The user's credentials were rejected by the server.
+    case invalidCredentials
+
+    /// Two-factor authentication is required to sign in.
+    case twoFactorRequired
+
+    /// The server returned an error.
+    case serverError(String)
+
+    /// The network is unavailable or the request failed.
+    case networkUnavailable
 }
 
 extension VaultServiceError: LocalizedError {
@@ -41,6 +53,14 @@ extension VaultServiceError: LocalizedError {
             String(localized: "Biometric unlock is not available.", comment: "Message for the biometrics unavailable error.")
         case .biometryFailed:
             String(localized: "Biometric authentication failed.", comment: "Message for the biometrics failed error.")
+        case .invalidCredentials:
+            String(localized: "The username or master password is incorrect.", comment: "Message for the invalid credentials error.")
+        case .twoFactorRequired:
+            String(localized: "Two-factor authentication is required to sign in. Use two-factor login in another Bitwarden app first.", comment: "Message for the two-factor required error.")
+        case let .serverError(message):
+            message
+        case .networkUnavailable:
+            String(localized: "The server could not be reached. Check your network connection and try again.", comment: "Message for the network unavailable error.")
         }
     }
 }

@@ -56,6 +56,63 @@ extension StoredCipher {
         revisionDate = cipher.revisionDate
     }
 
+    /// Creates a snapshot of a cipher from the API's sync response model, mirroring the iOS
+    /// app's `Cipher(responseModel:)` mapping.
+    ///
+    /// - Parameter responseModel: The API response model for the cipher.
+    init(responseModel: CipherDetailsResponseModel) {
+        id = responseModel.id
+        folderId = responseModel.folderId
+        key = responseModel.key
+        name = responseModel.name
+        notes = responseModel.notes
+        type = responseModel.type
+        login = responseModel.login.map { login in
+            StoredLogin(
+                username: login.username,
+                password: login.password,
+                totp: login.totp,
+                uris: login.uris?.compactMap(\.uri) ?? [],
+            )
+        }
+        card = responseModel.card.map { card in
+            StoredCard(
+                cardholderName: card.cardholderName,
+                brand: card.brand,
+                number: card.number,
+                expMonth: card.expMonth,
+                expYear: card.expYear,
+                code: card.code,
+            )
+        }
+        identity = responseModel.identity.map { identity in
+            StoredIdentity(
+                title: identity.title,
+                firstName: identity.firstName,
+                middleName: identity.middleName,
+                lastName: identity.lastName,
+                company: identity.company,
+                email: identity.email,
+                phone: identity.phone,
+                address1: identity.address1,
+                city: identity.city,
+                state: identity.state,
+                postalCode: identity.postalCode,
+                country: identity.country,
+                ssn: identity.ssn,
+                username: identity.username,
+                passportNumber: identity.passportNumber,
+                licenseNumber: identity.licenseNumber,
+            )
+        }
+        secureNoteType = responseModel.secureNote?.type
+        favorite = responseModel.favorite
+        reprompt = responseModel.reprompt ?? 0
+        creationDate = responseModel.creationDate
+        deletedDate = responseModel.deletedDate
+        revisionDate = responseModel.revisionDate
+    }
+
     /// Rebuilds the SDK `Cipher` from this snapshot so the SDK can decrypt it.
     var cipher: Cipher {
         Cipher(
