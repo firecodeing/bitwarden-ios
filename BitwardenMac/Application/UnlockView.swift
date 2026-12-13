@@ -91,7 +91,7 @@ struct UnlockView: View {
                     Task {
                         await store.unlockWithBiometrics()
                         if let error = store.alertError {
-                            errorMessage = localizedError(error)
+                            errorMessage = error.localizedDescription
                         }
                     }
                 } label: {
