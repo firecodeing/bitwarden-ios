@@ -71,10 +71,10 @@ struct MainView: View {
         if let item = store.selectedItem {
             ItemDetailView(store: store, item: item)
         } else {
-            ContentUnavailableView(
-                String(localized: "No Item Selected", comment: "Title for the empty vault detail view."),
+            EmptyStateView(
+                title: String(localized: "No Item Selected", comment: "Title for the empty vault detail view."),
                 systemImage: "doc.text.magnifyingglass",
-                description: Text(String(localized: "Select an item to see its details.", comment: "Description for the empty vault detail view.")),
+                message: String(localized: "Select an item to see its details.", comment: "Description for the empty vault detail view."),
             )
         }
     }

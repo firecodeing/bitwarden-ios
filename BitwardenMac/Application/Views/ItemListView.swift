@@ -21,10 +21,10 @@ struct ItemListView: View {
         .listStyle(.inset)
         .overlay {
             if store.filteredItems.isEmpty {
-                ContentUnavailableView(
-                    String(localized: "No Items", comment: "Title for the empty vault list."),
+                EmptyStateView(
+                    title: String(localized: "No Items", comment: "Title for the empty vault list."),
                     systemImage: "tray",
-                    description: Text(String(localized: "Add an item to get started.", comment: "Description for the empty vault list.")),
+                    message: String(localized: "Add an item to get started.", comment: "Description for the empty vault list."),
                 )
             }
         }
