@@ -148,9 +148,27 @@ struct ItemDetailView: View {
                 }
             }
             Spacer()
+            favoriteButton
         }
         .padding(.horizontal)
         .padding(.vertical, 12)
+    }
+
+    /// A button toggling the item's favorite status.
+    private var favoriteButton: some View {
+        Button {
+            var updated = item
+            updated.favorite.toggle()
+            Task { await store.save(updated) }
+        } label: {
+            Image(systemName: item.favorite ? "star.fill" : "star")
+                .foregroundStyle(item.favorite ? Color.yellow : Color.secondary)
+                .font(.title3)
+        }
+        .buttonStyle(.plain)
+        .help(Text(item.favorite
+            ? String(localized: "Remove Favorite", comment: "Button to remove an item from favorites.")
+            : String(localized: "Add Favorite", comment: "Button to add an item to favorites.")))
     }
 
     /// The name, favorite, and category-specific fields of the item.
