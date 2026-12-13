@@ -1,3 +1,4 @@
+import BitwardenKit
 import BitwardenSdk
 import Foundation
 
@@ -16,7 +17,17 @@ final class DefaultVaultService: VaultService {
     private let cipherStore: CipherStore
 
     /// The client used to make Bitwarden API and identity requests.
-    private let apiClient: APIClient
+    private var apiClient: APIClient
+
+    /// The service which manages the app's environment URLs.
+    private let environmentService: EnvironmentService
+
+    /// The service which persists the environment URLs.
+    private let environmentStateService: DefaultEnvironmentStateService
+
+    /// Whether an API client was injected at initialization, in which case the environment's
+    /// URLs are not applied to it.
+    private let isAPIClientInjected: Bool
 
     /// The store which persists the signed-in account's session.
     private let sessionStore: SessionStore
@@ -42,6 +53,12 @@ final class DefaultVaultService: VaultService {
         sessionStore.session?.email
     }
 
+    var serverHost: String {
+        let urls = environmentStateService.storedEnvironmentURLs ?? .defaultUS
+        let baseURL = urls.webVault ?? urls.base
+        return baseURL?.host ?? "vault.bitwarden.com"
+    }
+
     /// Initializes the service with the provided stores.
     ///
     /// - Parameters:
@@ -49,16 +66,33 @@ final class DefaultVaultService: VaultService {
     ///   - cipherStore: The store which persists SDK-encrypted ciphers.
     ///   - apiClient: The client used to make Bitwarden API and identity requests.
     ///   - sessionStore: The store which persists the signed-in account's session.
+    ///   - environmentStateService: The service which persists the environment URLs.
+    ///   - errorReporter: The service which reports non-fatal errors.
     init(
         userKeyStore: UserKeyStore = DefaultUserKeyStore(),
         cipherStore: CipherStore = DefaultCipherStore(),
         apiClient: APIClient? = nil,
         sessionStore: SessionStore = DefaultSessionStore(),
+        environmentStateService: DefaultEnvironmentStateService = DefaultEnvironmentStateService(),
+        errorReporter: ErrorReporter = OSLogErrorReporter(),
     ) {
         self.userKeyStore = userKeyStore
         self.cipherStore = cipherStore
-        self.apiClient = apiClient ?? DefaultAPIClient(sessionStore: sessionStore)
         self.sessionStore = sessionStore
+        self.environmentStateService = environmentStateService
+        self.environmentService = DefaultEnvironmentService(
+            environmentStateService: environmentStateService,
+            errorReporter: errorReporter,
+        )
+        self.isAPIClientInjected = apiClient != nil
+        let urls = EnvironmentURLs(
+            environmentURLData: environmentStateService.storedEnvironmentURLs ?? .defaultUS,
+        )
+        self.apiClient = apiClient ?? DefaultAPIClient(
+            apiUrl: urls.apiURL,
+            identityUrl: urls.identityURL,
+            sessionStore: sessionStore,
+        )
     }
 
     func createVault(email: String, password: String) async throws {
@@ -146,15 +180,22 @@ final class DefaultVaultService: VaultService {
         try await initializeCrypto(userKey: userKey)
     }
 
-    func signIn(email: String, password: String) async throws {
+    func signIn(email: String, password: String, serverURL: URL?) async throws {
         guard !password.isEmpty else { throw VaultServiceError.emptyPassword }
+
+        if let serverURL {
+            // Set the environment URLs before authenticating, mirroring the iOS app's flow of
+            // saving the environment prior to login.
+            await environmentService.setPreAuthURLs(urls: EnvironmentURLData(base: serverURL))
+            rebuildAPIClient()
+        }
 
         // Complete the pre-login and hash the master password for the server, mirroring the iOS
         // app's `AuthService.loginWithMasterPassword`.
         let prelogin = try await performAPI {
             try await self.apiClient.preLogin(email: email)
         }
-        let authClient = Self.makeClient()
+        let authClient = makeClient()
         let passwordHash = try await authClient.auth().hashPassword(
             email: email,
             password: password,
@@ -176,7 +217,7 @@ final class DefaultVaultService: VaultService {
         // Initialize the SDK's user crypto, which derives the master key from the password and
         // unwraps the user key from the login response. An incorrect server password throws here
         // as well. This mirrors the iOS app's `AuthRepository.unlockVaultWithPassword`.
-        let client = Self.makeClient()
+        let client = makeClient()
         do {
             try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
                 userId: nil,
@@ -277,7 +318,7 @@ final class DefaultVaultService: VaultService {
 
     /// Initializes the SDK client's user crypto with the provided user key.
     private func initializeCrypto(userKey: String) async throws {
-        let client = Self.makeClient()
+        let client = makeClient()
         try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
             userId: nil,
             kdfParams: .pbkdf2(iterations: 600_000),
@@ -297,7 +338,7 @@ final class DefaultVaultService: VaultService {
     /// Initializes the SDK client's user crypto for a signed-in account by unwrapping the
     /// session's stored user key with the provided password.
     private func initializeCrypto(password: String, session: Session) async throws {
-        let client = Self.makeClient()
+        let client = makeClient()
         do {
             try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
                 userId: nil,
@@ -321,24 +362,44 @@ final class DefaultVaultService: VaultService {
     }
 
     /// Creates an SDK client for the app's local cryptographic operations.
-    private static func makeClient() -> Client {
+    private func makeClient() -> Client {
         Client(
             tokenProvider: NoOpManagedTokens(),
-            settings: Self.clientSettings,
+            settings: Self.clientSettings(
+                apiUrl: environmentService.apiURL,
+                identityUrl: environmentService.identityURL,
+            ),
             managedSettings: ManagedSettingsBindingClient(),
         )
     }
 
     /// The settings used to create SDK clients.
-    private static var clientSettings: ClientSettings {
+    ///
+    /// - Parameters:
+    ///   - apiUrl: The base URL of the Bitwarden API.
+    ///   - identityUrl: The base URL of the Bitwarden identity service.
+    ///
+    /// - Returns: The settings for the SDK client.
+    private static func clientSettings(apiUrl: URL, identityUrl: URL) -> ClientSettings {
         ClientSettings(
-            identityUrl: "https://identity.bitwarden.com",
-            apiUrl: "https://api.bitwarden.com",
+            identityUrl: identityUrl.absoluteString,
+            apiUrl: apiUrl.absoluteString,
             userAgent: "Bitwarden Mac",
             deviceType: .macOsDesktop,
             deviceIdentifier: nil,
             bitwardenClientVersion: nil,
             bitwardenPackageType: nil,
+        )
+    }
+
+    /// Rebuilds the API client with the environment's current URLs. The client is not rebuilt
+    /// when an API client was injected at initialization.
+    private func rebuildAPIClient() {
+        guard !isAPIClientInjected else { return }
+        apiClient = DefaultAPIClient(
+            apiUrl: environmentService.apiURL,
+            identityUrl: environmentService.identityURL,
+            sessionStore: sessionStore,
         )
     }
 

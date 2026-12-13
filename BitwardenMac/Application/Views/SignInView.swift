@@ -14,6 +14,9 @@ struct SignInView: View {
     /// The master password entered by the user.
     @State private var password = ""
 
+    /// The self-hosted server URL entered by the user, if any.
+    @State private var serverURLText = ""
+
     /// Whether a sign-in request is in flight.
     @State private var isSubmitting = false
 
@@ -37,6 +40,24 @@ struct SignInView: View {
                 ),
             )
             .font(.callout)
+            .foregroundStyle(.secondary)
+
+            TextField(
+                String(
+                    localized: "Server URL",
+                    comment: "Label for the optional self-hosted server URL field of the sign-in form.",
+                ),
+                text: $serverURLText,
+            )
+            .textContentType(.URL)
+
+            Text(
+                String(
+                    localized: "Leave empty to use the official Bitwarden server (bitwarden.com).",
+                    comment: "Description for the optional self-hosted server URL field of the sign-in form.",
+                ),
+            )
+            .font(.caption)
             .foregroundStyle(.secondary)
 
             TextField(
@@ -86,9 +107,10 @@ struct SignInView: View {
     private func submit() {
         errorMessage = nil
         store.alertError = nil
+        guard let serverURL = parsedServerURL() else { return }
         isSubmitting = true
         Task {
-            await store.signIn(email: email, password: password)
+            await store.signIn(email: email, password: password, serverURL: serverURL)
             isSubmitting = false
             if let error = store.alertError {
                 errorMessage = error.localizedDescription
@@ -96,5 +118,33 @@ struct SignInView: View {
                 onCompletion(true)
             }
         }
+    }
+
+    /// Parses the optional self-hosted server URL entered by the user.
+    ///
+    /// - Returns: The parsed URL, or `nil` when the field is empty or invalid. An error message
+    ///   is displayed when the entered value is invalid.
+    private func parsedServerURL() -> URL? {
+        let text = serverURLText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+
+        let lowercaseText = text.lowercased()
+        let urlString = lowercaseText.hasPrefix("http://") || lowercaseText.hasPrefix("https://")
+            ? text
+            : "https://\(text)"
+        guard let components = URLComponents(string: urlString),
+              let scheme = components.scheme,
+              scheme == "http" || scheme == "https",
+              let host = components.host,
+              !host.isEmpty,
+              let url = components.url
+        else {
+            errorMessage = String(
+                localized: "The server URL is not a valid URL.",
+                comment: "Error message for an invalid self-hosted server URL in the sign-in form.",
+            )
+            return nil
+        }
+        return url
     }
 }

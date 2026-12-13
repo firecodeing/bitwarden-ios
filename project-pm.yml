@@ -327,6 +327,7 @@ targets:
         INFOPLIST_FILE: BitwardenMac/Application/Support/Info.plist
     dependencies:
       - package: BitwardenSdk
+      - target: BitwardenKit/BitwardenKitMac
       - target: BitwardenKit/BitwardenResourcesMac
       - target: BitwardenKit/Networking
     templates:
@@ -352,6 +353,7 @@ targets:
       sourcesPath: BitwardenMac
     dependencies:
       - target: BitwardenMac
+      - target: BitwardenKit/BitwardenKitMac
       - target: BitwardenKit/Networking
       - package: BitwardenSdk
     randomExecutionOrder: true

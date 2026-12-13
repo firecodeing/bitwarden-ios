@@ -87,6 +87,14 @@ struct SettingsView: View {
                         value: store.accountEmail ?? "",
                     )
 
+                    LabeledContent(
+                        String(
+                            localized: "Server",
+                            comment: "Label for the server the signed-in account uses.",
+                        ),
+                        value: store.serverHost,
+                    )
+
                     Button {
                         Task { await store.sync() }
                     } label: {
