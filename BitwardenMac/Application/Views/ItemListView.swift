@@ -11,17 +11,10 @@ struct ItemListView: View {
     }
 
     var body: some View {
-        List(selection: Binding(
-            get: { store.selectedItemID },
-            set: { id in
-                store.selectedItemID = id
-            },
-        )) {
+        List(selection: $store.selectedItemID) {
             ForEach(items) { item in
-                NavigationLink(value: item.id) {
-                    ItemRow(item: item)
-                }
-                .tag(item.id)
+                ItemRow(item: item)
+                    .tag(item.id)
                 .contextMenu {
                     if item.deletedDate == nil {
                         Button(String(localized: "Edit", comment: "Button to edit a vault item.")) {

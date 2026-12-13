@@ -9,19 +9,17 @@ struct SidebarView: View {
         List(selection: $store.selectedSidebarCategory) {
             Section {
                 ForEach(SidebarCategory.mainCategories) { category in
-                    NavigationLink(value: category) {
-                        Label {
-                            HStack {
-                                Text(category.localizedTitle)
-                                Spacer()
-                                Text("\(store.itemCounts[category, default: 0])")
-                                    .foregroundStyle(.secondary)
-                                    .font(.callout.monospacedDigit())
-                            }
-                        } icon: {
-                            Image(systemName: category.systemImage)
-                                .foregroundStyle(Color.accentColor)
+                    Label {
+                        HStack {
+                            Text(category.localizedTitle)
+                            Spacer()
+                            Text("\(store.itemCounts[category, default: 0])")
+                                .foregroundStyle(.secondary)
+                                .font(.callout.monospacedDigit())
                         }
+                    } icon: {
+                        Image(systemName: category.systemImage)
+                            .foregroundStyle(Color.accentColor)
                     }
                     .tag(category)
                 }
@@ -30,19 +28,17 @@ struct SidebarView: View {
             }
 
             Section {
-                NavigationLink(value: SidebarCategory.trash) {
-                    Label {
-                        HStack {
-                            Text(SidebarCategory.trash.localizedTitle)
-                            Spacer()
-                            Text("\(store.itemCounts[SidebarCategory.trash, default: 0])")
-                                .foregroundStyle(.secondary)
-                                .font(.callout.monospacedDigit())
-                        }
-                    } icon: {
-                        Image(systemName: SidebarCategory.trash.systemImage)
-                            .foregroundStyle(Color.accentColor)
+                Label {
+                    HStack {
+                        Text(SidebarCategory.trash.localizedTitle)
+                        Spacer()
+                        Text("\(store.itemCounts[SidebarCategory.trash, default: 0])")
+                            .foregroundStyle(.secondary)
+                            .font(.callout.monospacedDigit())
                     }
+                } icon: {
+                    Image(systemName: SidebarCategory.trash.systemImage)
+                        .foregroundStyle(Color.accentColor)
                 }
                 .tag(SidebarCategory.trash)
             }
