@@ -475,20 +475,31 @@ extension DefaultVaultServiceTests {
     /// Uses the real SDK to derive the encrypted user key for the provided account credentials,
     /// as the server would return from a registration.
     static func makeEncryptedUserKey(email: String, password: String) async -> String {
-        let client = Client(settings: ClientSettings(
-            identityUrl: "https://identity.bitwarden.com",
-            apiUrl: "https://api.bitwarden.com",
-            userAgent: "Bitwarden Mac Tests",
-            deviceType: .macOsDesktop,
-            deviceIdentifier: nil,
-            bitwardenClientVersion: nil,
-            bitwardenPackageType: nil,
-        ))
+        let client = Client(
+            tokenProvider: NoOpManagedTokens(),
+            settings: ClientSettings(
+                identityUrl: "https://identity.bitwarden.com",
+                apiUrl: "https://api.bitwarden.com",
+                userAgent: "Bitwarden Mac Tests",
+                deviceType: .macOsDesktop,
+                deviceIdentifier: nil,
+                bitwardenClientVersion: nil,
+                bitwardenPackageType: nil,
+            ),
+            managedSettings: ManagedSettingsBindingClient(),
+        )
         let keys = (try? await client.auth().makeRegisterKeys(
             email: email,
             password: password,
             kdf: .pbkdf2(iterations: NonZeroU32(6_000)),
         ))
         return keys?.encryptedUserKey ?? ""
+    }
+}
+
+/// A `ClientManagedTokens` which reports no SDK-managed access token.
+private final class NoOpManagedTokens: ClientManagedTokens {
+    func getAccessToken() async -> String? {
+        nil
     }
 }

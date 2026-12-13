@@ -154,7 +154,7 @@ final class DefaultVaultService: VaultService {
         let prelogin = try await performAPI {
             try await self.apiClient.preLogin(email: email)
         }
-        let authClient = Client(settings: Self.clientSettings)
+        let authClient = Self.makeClient()
         let passwordHash = try await authClient.auth().hashPassword(
             email: email,
             password: password,
@@ -176,7 +176,7 @@ final class DefaultVaultService: VaultService {
         // Initialize the SDK's user crypto, which derives the master key from the password and
         // unwraps the user key from the login response. An incorrect server password throws here
         // as well. This mirrors the iOS app's `AuthRepository.unlockVaultWithPassword`.
-        let client = Client(settings: Self.clientSettings)
+        let client = Self.makeClient()
         do {
             try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
                 userId: nil,
@@ -277,7 +277,7 @@ final class DefaultVaultService: VaultService {
 
     /// Initializes the SDK client's user crypto with the provided user key.
     private func initializeCrypto(userKey: String) async throws {
-        let client = Client(settings: Self.clientSettings)
+        let client = Self.makeClient()
         try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
             userId: nil,
             kdfParams: .pbkdf2(iterations: 600_000),
@@ -297,7 +297,7 @@ final class DefaultVaultService: VaultService {
     /// Initializes the SDK client's user crypto for a signed-in account by unwrapping the
     /// session's stored user key with the provided password.
     private func initializeCrypto(password: String, session: Session) async throws {
-        let client = Client(settings: Self.clientSettings)
+        let client = Self.makeClient()
         do {
             try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
                 userId: nil,
@@ -318,6 +318,15 @@ final class DefaultVaultService: VaultService {
             throw VaultServiceError.incorrectPassword
         }
         self.client = client
+    }
+
+    /// Creates an SDK client for the app's local cryptographic operations.
+    private static func makeClient() -> Client {
+        Client(
+            tokenProvider: NoOpManagedTokens(),
+            settings: Self.clientSettings,
+            managedSettings: ManagedSettingsBindingClient(),
+        )
     }
 
     /// The settings used to create SDK clients.
@@ -362,5 +371,13 @@ final class DefaultVaultService: VaultService {
     /// Persists the provided ciphers.
     private func writeCiphers(_ ciphers: [StoredCipher]) throws {
         try cipherStore.write(ciphers)
+    }
+}
+
+/// A `ClientManagedTokens` which reports no SDK-managed access token; the app supplies tokens to
+/// the server through its own API client and uses the SDK for local cryptography only.
+private final class NoOpManagedTokens: ClientManagedTokens {
+    func getAccessToken() async -> String? {
+        nil
     }
 }
