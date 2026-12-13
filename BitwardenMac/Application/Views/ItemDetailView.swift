@@ -14,6 +14,9 @@ struct ItemDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if let strength = passwordWarning {
+                warningBanner(strength)
+            }
             Form {
                 itemFields
                 if let notes = item.notes, !notes.isEmpty {
@@ -98,6 +101,36 @@ struct ItemDetailView: View {
         .onAppear {
             isSensitiveVisible = false
         }
+    }
+
+    /// The strength of the item's password when it is weak enough to warn about, if any.
+    private var passwordWarning: PasswordStrength? {
+        guard item.category == .login, let password = item.login?.password, !password.isEmpty else {
+            return nil
+        }
+        let strength = PasswordStrength(password: password)
+        return strength == .weak || strength == .fair ? strength : nil
+    }
+
+    /// A banner warning about the strength of the item's password.
+    ///
+    /// - Parameter strength: The strength that triggered the warning.
+    private func warningBanner(_ strength: PasswordStrength) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(strength.color)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(String(localized: "Weak Password", comment: "Title of the weak password warning banner."))
+                    .font(.callout.weight(.semibold))
+                Text(String(localized: "Consider updating this password to keep the account safe.", comment: "Message of the weak password warning banner."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(strength.color.opacity(0.1))
     }
 
     /// The header showing the item's icon, name, and subtitle.
