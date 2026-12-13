@@ -19,7 +19,7 @@ struct BitwardenMacApp: App {
             SidebarCommands()
             CommandGroup(replacing: .newItem) {
                 Button {
-                    store.isAddingItem = true
+                    store.beginAddingItem()
                 } label: {
                     Text(String(localized: "New Item", comment: "Menu bar command to add a new vault item."))
                 }
