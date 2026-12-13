@@ -1,21 +1,10 @@
 import BitwardenSdk
 import Foundation
 
-/// A token provider which reports no access token, as the local vault does not communicate with
-/// the Bitwarden API.
-private final class LocalTokenProvider: ClientManagedTokens {
-    func getAccessToken() async -> String? {
-        nil
-    }
-}
-
 /// The default `VaultService` implementation, which delegates all cryptographic operations to the
 /// Bitwarden SDK and persists only SDK-encrypted output.
 final class DefaultVaultService: VaultService {
-    /// The identifier of the local vault user.
-    private static let localUserId = "00000000-0000-0000-0000-000000000000"
-
-    /// A syntactically valid placeholder for the wrapped account private key. The local vault
+    /// A syntactically valid placeholder for the encrypted account private key. The local vault
     /// performs only symmetric cryptography, for which the user key alone is sufficient; the SDK
     /// logs a warning and continues when this placeholder cannot be unwrapped.
     private static let placeholderPrivateKey = "2.AAAAAAAAAAAAAAAAAAAAAA==|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
@@ -66,7 +55,7 @@ final class DefaultVaultService: VaultService {
         let client = try requireClient()
         var items: [VaultItem] = []
         for stored in try cipherStore.read() {
-            let cipherView = try await client.ciphers().decrypt(cipher: stored.cipher)
+            let cipherView = try client.vault().ciphers().decrypt(cipher: stored.cipher)
             items.append(VaultItem(cipherView: cipherView))
         }
         return items
@@ -76,8 +65,8 @@ final class DefaultVaultService: VaultService {
         let client = try requireClient()
         var cipherView = item.cipherView
         cipherView.revisionDate = Date()
-        let context = try await client.ciphers().encrypt(cipherView: cipherView)
-        try upsert(StoredCipher(cipher: context.cipher))
+        let cipher = try client.vault().ciphers().encrypt(cipherView: cipherView)
+        try upsert(StoredCipher(cipher: cipher))
     }
 
     func delete(id: String) async throws {
@@ -109,27 +98,17 @@ final class DefaultVaultService: VaultService {
     /// Initializes the SDK client's user crypto with the user key matching the provided password.
     private func initializeCrypto(password: String) async throws {
         let userKey = try userKeyStore.userKey(password: password)
-        let client = Client(
-            tokenProvider: LocalTokenProvider(),
-            settings: ClientSettings(
-                identityUrl: "https://identity.bitwarden.com",
-                apiUrl: "https://api.bitwarden.com",
-                userAgent: "Bitwarden Mac",
-                deviceType: .macOsDesktop,
-                deviceIdentifier: nil,
-                bitwardenClientVersion: nil,
-                bitwardenPackageType: nil,
-                transport: nil,
-            ),
-            managedSettings: ManagedSettingsBindingClient(),
-        )
+        let client = Client(settings: ClientSettings(
+            identityUrl: "https://identity.bitwarden.com",
+            apiUrl: "https://api.bitwarden.com",
+            userAgent: "Bitwarden Mac",
+            deviceType: .macOsDesktop,
+        ))
         try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
-            userId: Self.localUserId,
             kdfParams: .pbkdf2(iterations: 600_000),
             email: email,
-            accountCryptographicState: .v1(privateKey: Self.placeholderPrivateKey),
+            privateKey: Self.placeholderPrivateKey,
             method: .decryptedKey(decryptedUserKey: userKey),
-            upgradeToken: nil,
         ))
         self.client = client
     }

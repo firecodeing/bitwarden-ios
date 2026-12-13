@@ -1,5 +1,5 @@
-import Foundation
 import BitwardenSdk
+import Foundation
 
 extension VaultItem {
     /// Creates a vault item from a decrypted `CipherView` produced by the SDK.
@@ -71,7 +71,6 @@ extension VaultItem {
                     uris: login.uris.map { uri in LoginUriView(uri: uri, match: nil, uriChecksum: nil) },
                     totp: login.totp,
                     autofillOnPageLoad: nil,
-                    httpAuthenticationEnabled: nil,
                     fido2Credentials: nil,
                 )
             },
@@ -108,10 +107,6 @@ extension VaultItem {
                 )
             },
             secureNote: category == .secureNote ? SecureNoteView(type: .generic) : nil,
-            sshKey: nil,
-            bankAccount: nil,
-            driversLicense: nil,
-            passport: nil,
             favorite: favorite,
             reprompt: .none,
             organizationUseTotp: false,
@@ -119,14 +114,11 @@ extension VaultItem {
             viewPassword: true,
             localData: nil,
             attachments: nil,
-            attachmentDecryptionFailures: nil,
             fields: nil,
             passwordHistory: nil,
             creationDate: creationDate,
             deletedDate: deletedDate,
             revisionDate: revisionDate,
-            archivedDate: nil,
-            partial: false,
         )
     }
 }

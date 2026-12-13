@@ -1,5 +1,5 @@
-import Foundation
 import BitwardenSdk
+import Foundation
 
 extension StoredCipher {
     /// Creates a snapshot of an SDK-encrypted `Cipher`.
@@ -64,7 +64,7 @@ extension StoredCipher {
             folderId: folderId,
             collectionIds: [],
             key: key,
-            name: name,
+            name: name ?? "",
             notes: notes,
             type: CipherType(rawValue: type) ?? .login,
             login: login.map { login in
@@ -75,7 +75,6 @@ extension StoredCipher {
                     uris: login.uris.map { uri in LoginUri(uri: uri, match: nil, uriChecksum: nil) },
                     totp: login.totp,
                     autofillOnPageLoad: nil,
-                    httpAuthenticationEnabled: nil,
                     fido2Credentials: nil,
                 )
             },
@@ -112,15 +111,10 @@ extension StoredCipher {
                 )
             },
             secureNote: secureNoteType.flatMap { SecureNoteType(rawValue: $0) }.map { SecureNote(type: $0) },
-            sshKey: nil,
-            bankAccount: nil,
-            driversLicense: nil,
-            passport: nil,
             favorite: favorite,
             reprompt: CipherRepromptType(rawValue: reprompt) ?? .none,
             organizationUseTotp: false,
             edit: true,
-            permissions: nil,
             viewPassword: true,
             localData: nil,
             attachments: nil,
@@ -129,9 +123,6 @@ extension StoredCipher {
             creationDate: creationDate,
             deletedDate: deletedDate,
             revisionDate: revisionDate,
-            archivedDate: nil,
-            data: nil,
-            partialData: nil,
         )
     }
 }
