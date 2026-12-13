@@ -14,13 +14,17 @@ final class VaultStore: ObservableObject {
     @Published private(set) var items: [VaultItem] = []
 
     /// The category currently selected in the sidebar.
-    @Published var selectedSidebarCategory: SidebarCategory = .allItems
+    @Published var selectedSidebarCategory: SidebarCategory = .allItems {
+        didSet { syncSelection() }
+    }
 
     /// The identifier of the vault item currently selected in the list.
     @Published var selectedItemID: String?
 
     /// The current search text.
-    @Published var searchText = ""
+    @Published var searchText = "" {
+        didSet { syncSelection() }
+    }
 
     /// The item currently being edited, if any. `nil` when no edit sheet is presented.
     @Published var editingItem: VaultItem?
@@ -226,8 +230,18 @@ final class VaultStore: ObservableObject {
         }
     }
 
+    /// Selects the first visible item when the current selection is missing from the list,
+    /// matching the behavior of the selection following category and search changes.
+    private func syncSelection() {
+        if let selectedItemID, filteredItems.contains(where: { $0.id == selectedItemID }) {
+            return
+        }
+        selectedItemID = filteredItems.first?.id
+    }
+
     /// Refreshes the decrypted item list from the service.
     private func refreshItems() async throws {
         items = try await service.items()
+        syncSelection()
     }
 }
