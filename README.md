@@ -31,6 +31,23 @@ operations. The `BitwardenSdk` package pin in `project-common.yml` points at the
 `BitwardenFFI` binary release only ships iOS slices, so building for macOS requires a macOS
 xcframework slice first:
 
+The easiest way to build the macOS app is to let the repository prepare a local SDK for you. On
+a Mac with the Rust toolchain and the GitHub CLI installed, run:
+
+```bash
+./Scripts/setup-macos-ffi.sh
+LOCAL_SDK_SWIFT=true ./Scripts/bootstrap.sh
+./Scripts/build.sh project-pm.yml BitwardenMac Mac
+```
+
+`Scripts/setup-macos-ffi.sh` clones the SDK fork's `macos-support-4.0.0-10167` branch into
+`../bitwarden-sdk-swift`, builds a `BitwardenFFI.xcframework` with macOS slices from the
+`bitwarden/sdk-internal` fork at `3bc96009`, and points the SDK's `Package.swift` at the local
+xcframework. `LOCAL_SDK_SWIFT=true` then regenerates the Xcode projects with the local SDK
+package.
+
+Alternatively, to publish the slice instead of using it locally:
+
 1. On a Mac with the Rust toolchain, run `Scripts/build-macos-ffi.sh <output-dir>` from the
    SDK fork's `macos-support-4.0.0-10167` branch. The script builds the `bitwarden-uniffi`
    static library for macOS from the `bitwarden/sdk-internal` fork at `3bc96009` and combines
@@ -40,6 +57,12 @@ xcframework slice first:
 
 Without that slice, the macOS target builds Swift sources but fails at the `BitwardenFFI`
 binary dependency step.
+
+The macOS app's unit tests (`BitwardenMacTests`) run with the `BitwardenMac` scheme:
+
+```bash
+xcodebuild test -workspace Bitwarden.xcworkspace -scheme BitwardenMac -destination "platform=macOS"
+```
 
 ## Related projects:
 

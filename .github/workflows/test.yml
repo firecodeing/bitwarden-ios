@@ -283,3 +283,93 @@ jobs:
             message=$'> [!WARNING]\n> @'$RUN_ACTOR' Uploading code coverage report failed. Please check the "Upload to codecov.io" step of [Process Test Reports job]('$_GITHUB_ACTION_RUN_URL') for more details.'
             gh pr comment --repo "$GITHUB_REPOSITORY" "$PR_NUMBER" --body "$message"
           fi
+
+  test-macos:
+    name: Test macOS
+    runs-on: xcode-27-xlarge
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      _XCODE_VERSION: ${{ inputs.xcode-version }}
+      _SDK_INTERNAL_REF: 3bc960095e35f0adfcfe4d24079a9cebe1b10481
+      CARGO_TARGET_DIR: ${{ github.workspace }}/../cargo-target
+
+    steps:
+      - name: Log inputs to job summary
+        uses: bitwarden/ios/.github/actions/log-inputs@main
+        with:
+          inputs: "${{ toJson(inputs) }}"
+
+      - name: Check out repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Optimize macOS Runner
+        uses: ./.github/actions/macos-runner-tuneup
+
+      - name: Read Xcode version from file if not provided
+        run: |
+          if [ -z "$_XCODE_VERSION" ]; then
+            echo "_XCODE_VERSION=$(cat .xcode-version | tr -d '\n')" >> "$GITHUB_ENV"
+          fi
+
+      - name: Set Xcode version
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: ${{ env._XCODE_VERSION }}
+
+      - name: Configure Ruby
+        uses: ruby/setup-ruby@12fd324f1d0b43274fdc8130f6980590a667c455 # v1.312.0
+        with:
+          bundler-cache: true
+
+      - name: Restore Mint packages
+        id: restore-mint
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .mint
+          key: ${{ runner.os }}-mint-${{ hashFiles('**/Mintfile') }}
+          restore-keys: |
+            ${{ runner.os }}-mint-
+
+      - name: Restore Cargo build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/../cargo-target
+          key: ${{ runner.os }}-cargo-macos-ffi-${{ env._SDK_INTERNAL_REF }}
+
+      - name: Install Homebrew Dependencies
+        run: |
+          brew update
+          brew bundle
+
+      - name: Build macOS FFI slice
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SDK_INTERNAL_REF: ${{ env._SDK_INTERNAL_REF }}
+        run: ./Scripts/setup-macos-ffi.sh
+
+      - name: Save Cargo build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/../cargo-target
+          key: ${{ runner.os }}-cargo-macos-ffi-${{ env._SDK_INTERNAL_REF }}
+
+      - name: Bootstrap with local SDK
+        run: LOCAL_SDK_SWIFT=true ./Scripts/bootstrap.sh
+
+      - name: Test
+        run: |
+          xcrun xcodebuild test \
+            -workspace Bitwarden.xcworkspace \
+            -scheme BitwardenMac \
+            -configuration Debug \
+            -destination "platform=macOS" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/bwpm-macos-tests.xcresult \
+            -test-timeouts-enabled yes \
+            -maximum-test-execution-time-allowance 10 \
+            -quiet

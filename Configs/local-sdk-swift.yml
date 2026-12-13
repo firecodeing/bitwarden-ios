@@ -1,0 +1,6 @@
+packages:
+  BitwardenSdk:
+    path: ../bitwarden-sdk-swift
+
+settings:
+  BITWARDEN_SDK_SWIFT_PATH: $(SRCROOT)/../bitwarden-sdk-swift

@@ -12,6 +12,9 @@ include:
   - path: Configs/local-sdk.yml
     relativePaths: false
     enable: ${LOCAL_SDK}
+  - path: Configs/local-sdk-swift.yml
+    relativePaths: false
+    enable: ${LOCAL_SDK_SWIFT}
 packages:
   BitwardenSdk:
     url: https://github.com/firecodeing/bitwarden-sdk-swift
