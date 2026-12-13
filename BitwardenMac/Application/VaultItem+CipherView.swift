@@ -107,18 +107,26 @@ extension VaultItem {
                 )
             },
             secureNote: category == .secureNote ? SecureNoteView(type: .generic) : nil,
+            sshKey: nil,
+            bankAccount: nil,
+            driversLicense: nil,
+            passport: nil,
             favorite: favorite,
             reprompt: .none,
             organizationUseTotp: false,
             edit: true,
+            permissions: nil,
             viewPassword: true,
             localData: nil,
             attachments: nil,
+            attachmentDecryptionFailures: nil,
             fields: nil,
             passwordHistory: nil,
             creationDate: creationDate,
             deletedDate: deletedDate,
             revisionDate: revisionDate,
+            archivedDate: nil,
+            partial: false,
         )
     }
 }

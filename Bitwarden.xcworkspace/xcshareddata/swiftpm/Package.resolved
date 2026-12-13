@@ -1,5 +1,5 @@
 {
-  "originHash" : "bde128d30b1cfe9a2a1705335aa08196602e4a15eef690d93c4edbbb654cf005",
+  "originHash" : "98434c63876d8350dbeab29ea502b5ef52cc7fa536cac8db4c7ffec3b70ae16b",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -17,6 +17,14 @@
       "state" : {
         "revision" : "b7c71458b70284cc0f5a87103f66f0b1d98b1873",
         "version" : "12.1.0"
+      }
+    },
+    {
+      "identity" : "bitwarden-sdk-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/firecodeing/bitwarden-sdk-swift",
+      "state" : {
+        "revision" : "a8d96cd6bf98a24144a0ff5ffe1665eea03bddac"
       }
     },
     {
@@ -116,14 +124,6 @@
       "state" : {
         "revision" : "f4a19a3c313dc2616c70bb49d29a799fb16be837",
         "version" : "2.4.1"
-      }
-    },
-    {
-      "identity" : "sdk-swift",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/bitwarden/sdk-swift",
-      "state" : {
-        "revision" : "a1344e32c2b8937bfb05c27a549b87f025a02eba"
       }
     },
     {

@@ -84,7 +84,7 @@ final class DefaultUserKeyStore: UserKeyStore {
             throw VaultServiceError.keychainUnavailable
         }
         let protected = ProtectedUserKey(salt: salt, sealedUserKey: sealedUserKey)
-        try writeData(try JSONEncoder().encode(protected), account: Self.userKeyAccount)
+        try writeData(JSONEncoder().encode(protected), account: Self.userKeyAccount)
     }
 
     func userKey(password: String) throws -> String {
@@ -120,7 +120,7 @@ final class DefaultUserKeyStore: UserKeyStore {
     }
 
     func enableBiometricUnlock(password: String) async throws {
-        let userKey = try self.userKey(password: password)
+        let userKey = try userKey(password: password)
         let context = LAContext()
         let success = try await context.evaluatePolicy(
             .deviceOwnerAuthenticationWithBiometrics,
@@ -249,7 +249,7 @@ final class DefaultUserKeyStore: UserKeyStore {
 
     /// Reads a string from the keychain for the provided account.
     private func readString(account: String, context: LAContext? = nil) throws -> String? {
-        readData(account: account, context: context).flatMap { String(data: $0, encoding: .utf8) }
+        try readData(account: account, context: context).flatMap { String(data: $0, encoding: .utf8) }
     }
 
     /// Writes data to the keychain for the provided account, replacing any existing item.

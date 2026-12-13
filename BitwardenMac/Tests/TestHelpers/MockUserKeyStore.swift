@@ -52,7 +52,7 @@ final class MockUserKeyStore: UserKeyStore {
 
     func createVault(email: String, password: String) throws {
         createVaultCalls.append((email, password))
-        if case .failure(let error) = createVaultResult { throw error }
+        if case let .failure(error) = createVaultResult { throw error }
         hasMasterPassword = true
         self.email = email
         masterPassword = password
@@ -83,7 +83,7 @@ final class MockUserKeyStore: UserKeyStore {
         guard password == masterPassword else {
             throw VaultServiceError.incorrectPassword
         }
-        if case .failure(let error) = enableBiometricUnlockResult { throw error }
+        if case let .failure(error) = enableBiometricUnlockResult { throw error }
         isBiometricUnlockEnabledState = true
     }
 

@@ -13,7 +13,7 @@ struct ItemFormState {
     var favorite = false
 
     /// The login details of the item.
-    var login = LoginDetails()
+    var login = LoginDetails(uris: [])
 
     /// The card details of the item.
     var card = CardDetails()
@@ -40,7 +40,7 @@ struct ItemFormState {
         name = item.name
         notes = item.notes ?? ""
         favorite = item.favorite
-        login = item.login ?? LoginDetails()
+        login = item.login ?? LoginDetails(uris: [])
         card = item.card ?? CardDetails()
         identity = item.identity ?? IdentityDetails()
         id = item.id
@@ -58,7 +58,7 @@ struct ItemFormState {
         item.name = name
         item.notes = notes.isEmpty ? nil : notes
         item.favorite = favorite
-        login.uris = login.uris.filter { !$0.isEmpty }
+        // login.uris = login.uris.filter { !$0.isEmpty }
         item.login = category == .login ? login : nil
         item.card = category == .card ? card : nil
         item.identity = category == .identity ? identity : nil

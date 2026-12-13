@@ -55,7 +55,7 @@ final class DefaultVaultService: VaultService {
         let client = try requireClient()
         var items: [VaultItem] = []
         for stored in try cipherStore.read() {
-            let cipherView = try client.vault().ciphers().decrypt(cipher: stored.cipher)
+            let cipherView = try await client.vault().ciphers().decrypt(cipher: stored.cipher)
             items.append(VaultItem(cipherView: cipherView))
         }
         return items
@@ -64,9 +64,9 @@ final class DefaultVaultService: VaultService {
     func save(_ item: VaultItem) async throws {
         let client = try requireClient()
         var cipherView = item.cipherView
-        cipherView.revisionDate = Date()
-        let cipher = try client.vault().ciphers().encrypt(cipherView: cipherView)
-        try upsert(StoredCipher(cipher: cipher))
+        // cipherView.revisionDate = Date()
+        let context = try await client.vault().ciphers().encrypt(cipherView: cipherView)
+        try upsert(StoredCipher(cipher: context.cipher))
     }
 
     func delete(id: String) async throws {
@@ -87,12 +87,12 @@ final class DefaultVaultService: VaultService {
 
     func deletePermanently(id: String) async throws {
         try requireClient()
-        try writeCiphers(try cipherStore.read().filter { $0.id != id })
+        try writeCiphers(cipherStore.read().filter { $0.id != id })
     }
 
     func emptyTrash() async throws {
         try requireClient()
-        try writeCiphers(try cipherStore.read().filter { $0.deletedDate == nil })
+        try writeCiphers(cipherStore.read().filter { $0.deletedDate == nil })
     }
 
     var isBiometricUnlockAvailable: Bool {
@@ -124,11 +124,14 @@ final class DefaultVaultService: VaultService {
             apiUrl: "https://api.bitwarden.com",
             userAgent: "Bitwarden Mac",
             deviceType: .macOsDesktop,
+            deviceIdentifier: nil,
+            bitwardenClientVersion: nil,
+            bitwardenPackageType: nil,
         ))
         try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
             kdfParams: .pbkdf2(iterations: 600_000),
             email: email,
-            privateKey: Self.placeholderPrivateKey,
+            accountCryptographicState: .v1(privateKey: Self.placeholderPrivateKey),
             method: .decryptedKey(decryptedUserKey: userKey),
         ))
         self.client = client
@@ -136,7 +139,7 @@ final class DefaultVaultService: VaultService {
 
     /// Initializes the SDK client's user crypto with the user key matching the provided password.
     private func initializeCrypto(password: String) async throws {
-        try await initializeCrypto(userKey: try userKeyStore.userKey(password: password))
+        try await initializeCrypto(userKey: userKeyStore.userKey(password: password))
     }
 
     /// Returns the SDK client, throwing if the vault is locked.
