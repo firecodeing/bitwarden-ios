@@ -188,6 +188,7 @@ targets:
       - path: BitwardenKit/Core/Platform/Models/Domain/EnvironmentURLData.swift
       - path: BitwardenKit/Core/Platform/Models/Domain/EnvironmentURLs.swift
       - path: BitwardenKit/Core/Platform/Models/Enum/RegionType.swift
+      - path: BitwardenKit/Core/Platform/Services/API/Errors/NonLoggableError.swift
       - path: BitwardenKit/Core/Platform/Services/EnvironmentService.swift
       - path: BitwardenKit/Core/Platform/Services/EnvironmentStateService.swift
       - path: BitwardenKit/Core/Platform/Services/ErrorReporter/ErrorReporter.swift
