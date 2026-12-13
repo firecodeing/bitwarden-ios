@@ -110,9 +110,9 @@ final class AutoLockService {
     private func installLifecycleObservers() {
         let lockHandler: (Notification) -> Void = { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self, self.isRunning else { return }
-                self.stop()
-                self.onLock?()
+                guard let self, isRunning else { return }
+                stop()
+                onLock?()
             }
         }
         appObservers = [
@@ -168,9 +168,9 @@ final class AutoLockService {
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self, self.isRunning, self.shouldLock() else { return }
-                self.stop()
-                self.onLock?()
+                guard let self, isRunning, shouldLock() else { return }
+                stop()
+                onLock?()
             }
         }
     }

@@ -17,7 +17,7 @@ struct BitwardenMacApp: App {
         }
         .defaultSize(width: 1080, height: 680)
         .commands {
-            CommandGroup(replacing: .find) {
+            CommandGroup(before: .appInfo) {
                 Button {
                     store.focusSearch()
                 } label: {

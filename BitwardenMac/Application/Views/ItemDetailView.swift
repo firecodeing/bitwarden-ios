@@ -167,8 +167,8 @@ struct ItemDetailView: View {
         }
         .buttonStyle(.plain)
         .help(Text(item.favorite
-            ? String(localized: "Remove Favorite", comment: "Button to remove an item from favorites.")
-            : String(localized: "Add Favorite", comment: "Button to add an item to favorites.")))
+                ? String(localized: "Remove Favorite", comment: "Button to remove an item from favorites.")
+                : String(localized: "Add Favorite", comment: "Button to add an item to favorites.")))
     }
 
     /// The name, favorite, and category-specific fields of the item.

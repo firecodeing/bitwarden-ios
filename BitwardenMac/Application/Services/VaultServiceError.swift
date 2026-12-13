@@ -43,3 +43,4 @@ extension VaultServiceError: LocalizedError {
             String(localized: "Biometric authentication failed.", comment: "Message for the biometrics failed error.")
         }
     }
+}

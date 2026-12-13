@@ -9,7 +9,7 @@ struct ItemRow: View {
         HStack(spacing: 12) {
             CategoryIconView(category: item.category)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name.isEmpty ? String(localized: "Untitled", comment: "Placeholder for a vault item with no name."))
+                Text(item.name.isEmpty ? String(localized: "Untitled", comment: "Placeholder for a vault item with no name.") : "")
                     .font(.body.weight(item.favorite ? .semibold : .regular))
                     .lineLimit(1)
                 if let subtitle = item.subtitle, !subtitle.isEmpty {
