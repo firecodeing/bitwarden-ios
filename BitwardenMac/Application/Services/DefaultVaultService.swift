@@ -65,8 +65,8 @@ final class DefaultVaultService: VaultService {
         let client = try requireClient()
         var cipherView = item.cipherView
         cipherView.revisionDate = Date()
-        let cipher = try client.vault().ciphers().encrypt(cipherView: cipherView)
-        try upsert(StoredCipher(cipher: cipher))
+        let context = try client.vault().ciphers().encrypt(cipherView: cipherView)
+        try upsert(StoredCipher(cipher: context.cipher))
     }
 
     func delete(id: String) async throws {
@@ -124,11 +124,14 @@ final class DefaultVaultService: VaultService {
             apiUrl: "https://api.bitwarden.com",
             userAgent: "Bitwarden Mac",
             deviceType: .macOsDesktop,
+            deviceIdentifier: nil,
+            bitwardenClientVersion: nil,
+            bitwardenPackageType: nil,
         ))
         try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
             kdfParams: .pbkdf2(iterations: 600_000),
             email: email,
-            privateKey: Self.placeholderPrivateKey,
+            accountCryptographicState: .v1(privateKey: Self.placeholderPrivateKey),
             method: .decryptedKey(decryptedUserKey: userKey),
         ))
         self.client = client

@@ -111,10 +111,15 @@ extension StoredCipher {
                 )
             },
             secureNote: secureNoteType.flatMap { SecureNoteType(rawValue: $0) }.map { SecureNote(type: $0) },
+            sshKey: nil,
+            bankAccount: nil,
+            driversLicense: nil,
+            passport: nil,
             favorite: favorite,
             reprompt: CipherRepromptType(rawValue: reprompt) ?? .none,
             organizationUseTotp: false,
             edit: true,
+            permissions: nil,
             viewPassword: true,
             localData: nil,
             attachments: nil,
@@ -123,6 +128,9 @@ extension StoredCipher {
             creationDate: creationDate,
             deletedDate: deletedDate,
             revisionDate: revisionDate,
+            archivedDate: nil,
+            data: nil,
+            partialData: nil,
         )
     }
 }
