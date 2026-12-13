@@ -40,7 +40,7 @@ extension JSONDecoder {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .custom { keys in
             let key = keys.last!.stringValue
-            return AnyKey(stringValue: Self.keyToCamelCase(key: key))
+            return AnyKey(stringValue: JSONDecoder.keyToCamelCase(key: key))
         }
         decoder.dateDecodingStrategy = defaultDecoder.dateDecodingStrategy
         return decoder
