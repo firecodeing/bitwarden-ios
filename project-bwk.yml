@@ -195,6 +195,7 @@ targets:
       - path: BitwardenKit/Core/Platform/Services/ErrorReporter/BitwardenError.swift
       - path: BitwardenKit/Core/Platform/Utilities/BitwardenLogger.swift
       - path: BitwardenKit/Core/Platform/Utilities/OSLogErrorReporter.swift
+      - path: BitwardenKit/UI/Platform/Application/Extensions/Color.swift
   BitwardenKitTests:
     type: bundle.unit-test
     platform: iOS
