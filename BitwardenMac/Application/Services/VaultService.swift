@@ -1,20 +1,5 @@
 import Foundation
 
-/// An error thrown by the vault service.
-enum VaultServiceError: Error, Equatable {
-    /// The vault is locked and the operation cannot be performed.
-    case vaultLocked
-
-    /// The provided password is incorrect.
-    case incorrectPassword
-
-    /// The master password was not provided.
-    case emptyPassword
-
-    /// The passwords entered do not match.
-    case passwordMismatch
-}
-
 /// A service which manages the vault, using the Bitwarden SDK for all cryptographic operations.
 protocol VaultService: AnyObject {
     /// Whether the vault has been set up with a master password.
