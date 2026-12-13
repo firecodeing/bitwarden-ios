@@ -29,12 +29,35 @@ struct MainView: View {
         } content: {
             ItemListView(store: store)
                 .navigationTitle(store.selectedSidebarCategory.localizedTitle)
-                .searchable(text: $store.searchText, prompt: Text(String(localized: "Search", comment: "Prompt for the vault search field.")))
+                .searchable(
+                    text: $store.searchText,
+                    placement: .toolbar,
+                    prompt: Text(String(localized: "Search", comment: "Prompt for the vault search field.")),
+                )
         } detail: {
             detailView
         }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    ForEach(VaultItemCategory.allCases) { category in
+                        Button(category.localizedTitle) {
+                            store.beginAddingItem(preferred: category)
+                        }
+                    }
+                } label: {
+                    Label(
+                        String(localized: "New Item", comment: "Button to add a new vault item."),
+                        systemImage: "plus",
+                    )
+                }
+                .buttonStyle(.borderedProminent)
+                .fixedSize()
+                .disabled(store.selectedSidebarCategory == .trash)
+            }
+        }
         .sheet(isPresented: $store.isAddingItem) {
-            ItemFormSheet(store: store, category: newCategoryFromSelection)
+            ItemFormSheet(store: store, category: store.newItemCategory)
         }
         .sheet(item: $store.editingItem) { item in
             ItemFormSheet(store: store, item: item)
@@ -67,17 +90,6 @@ struct MainView: View {
                 systemImage: "doc.text.magnifyingglass",
                 description: Text(String(localized: "Select an item to see its details.", comment: "Description for the empty vault detail view.")),
             )
-        }
-    }
-
-    /// The category used for a new item, derived from the current sidebar selection.
-    private var newCategoryFromSelection: VaultItemCategory {
-        switch store.selectedSidebarCategory {
-        case .logins: .login
-        case .creditCards: .card
-        case .secureNotes: .secureNote
-        case .identities: .identity
-        default: .login
         }
     }
 
