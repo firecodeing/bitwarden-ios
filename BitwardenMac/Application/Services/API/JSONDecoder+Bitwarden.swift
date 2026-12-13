@@ -74,10 +74,6 @@ private struct AnyKey: CodingKey {
         intValue = nil
     }
 
-    init?(stringValue: String) {
-        self.stringValue = stringValue
-        intValue = nil
-    }
 
     init?(intValue: Int) {
         self.intValue = intValue
