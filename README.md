@@ -18,6 +18,12 @@
 
 Please refer to the [iOS section](https://contributing.bitwarden.com/getting-started/mobile/ios/) of the [Contributing Documentation](https://contributing.bitwarden.com/) for build instructions, recommended tooling, code style tips, and lots of other great information to get you started.
 
+This repository also contains an early native macOS app target (`BitwardenMac`). After running `./Scripts/bootstrap.sh`, it can be built with:
+
+```bash
+./Scripts/build.sh project-pm.yml BitwardenMac Mac
+```
+
 ## Related projects:
 
 - [bitwarden/server](https://github.com/bitwarden/server): The core infrastructure backend (API, database, Docker, etc).

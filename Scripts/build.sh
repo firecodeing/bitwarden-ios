@@ -88,9 +88,20 @@ case "$MODE" in
       -resultBundlePath "${RESULT_EXPORT_ARCHIVE_BUNDLE_PATH}" \
       -quiet
     ;;
+  "Mac")
+    echo "🔨 Performing Xcode build"
+    xcrun xcodebuild \
+      -workspace Bitwarden.xcworkspace \
+      -scheme "${BUILD_SCHEME}" \
+      -configuration Debug \
+      -destination "generic/platform=macOS" \
+      -derivedDataPath "${DERIVED_DATA_PATH}" \
+      -resultBundlePath "${RESULT_BUNDLE_PATH}" \
+      -quiet
+    ;;
   *)
     echo >&2 "Invalid build mode: ${bold}${MODE}${normal}"
-    echo >&2 "Must be one of: Simulator, Device"
+    echo >&2 "Must be one of: Simulator, Device, Mac"
     exit 1
     ;;
 esac
