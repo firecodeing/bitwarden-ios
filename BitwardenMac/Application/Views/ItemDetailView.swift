@@ -12,41 +12,27 @@ struct ItemDetailView: View {
     @State private var isSensitiveVisible = false
 
     var body: some View {
-        Form {
-            Section {
-                LabeledContent(String(localized: "Name", comment: "Label for a vault item's name.")) {
-                    Text(item.name)
-                        .textSelection(.enabled)
+        VStack(spacing: 0) {
+            header
+            Form {
+                itemFields
+                if let notes = item.notes, !notes.isEmpty {
+                    Section(String(localized: "Notes", comment: "Header for the notes section of a vault item.")) {
+                        Text(notes)
+                            .textSelection(.enabled)
+                    }
                 }
-                if item.favorite {
-                    LabeledContent {
-                        Image(systemName: "star.fill")
-                            .foregroundStyle(.yellow)
-                    } label: {
-                        Text(String(localized: "Favorite", comment: "Label for a vault item's favorite status."))
+                Section(String(localized: "Item Details", comment: "Header for the metadata section of a vault item.")) {
+                    LabeledContent(String(localized: "Created", comment: "Label for a vault item's creation date.")) {
+                        Text(item.creationDate, style: .date)
+                    }
+                    LabeledContent(String(localized: "Updated", comment: "Label for a vault item's revision date.")) {
+                        Text(item.revisionDate, style: .date)
                     }
                 }
             }
-
-            itemDetailsSection
-
-            if let notes = item.notes, !notes.isEmpty {
-                Section(String(localized: "Notes", comment: "Header for the notes section of a vault item.")) {
-                    Text(notes)
-                        .textSelection(.enabled)
-                }
-            }
-
-            Section(String(localized: "Item Details", comment: "Header for the metadata section of a vault item.")) {
-                LabeledContent(String(localized: "Created", comment: "Label for a vault item's creation date.")) {
-                    Text(item.creationDate, style: .date)
-                }
-                LabeledContent(String(localized: "Updated", comment: "Label for a vault item's revision date.")) {
-                    Text(item.revisionDate, style: .date)
-                }
-            }
+            .formStyle(.grouped)
         }
-        .formStyle(.grouped)
         .navigationTitle(item.name)
         .toolbar {
             ToolbarItemGroup {
@@ -114,6 +100,46 @@ struct ItemDetailView: View {
         }
     }
 
+    /// The header showing the item's icon, name, and subtitle.
+    private var header: some View {
+        HStack(spacing: 14) {
+            CategoryIconView(category: item.category, size: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name)
+                    .font(.title3.weight(.semibold))
+                    .lineLimit(1)
+                if let subtitle = item.subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer()
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 12)
+    }
+
+    /// The name, favorite, and category-specific fields of the item.
+    @ViewBuilder
+    private var itemFields: some View {
+        Section {
+            LabeledContent(String(localized: "Name", comment: "Label for a vault item's name.")) {
+                Text(item.name)
+                    .textSelection(.enabled)
+            }
+            if item.favorite {
+                LabeledContent {
+                    Image(systemName: "star.fill")
+                        .foregroundStyle(.yellow)
+                } label: {
+                    Text(String(localized: "Favorite", comment: "Label for a vault item's favorite status."))
+                }
+            }
+            itemDetailsSection
+        }
+    }
+
     /// Whether the item has fields hidden by the reveal toggle.
     private var hasSensitiveFields: Bool {
         switch item.category {
@@ -158,15 +184,18 @@ struct ItemDetailView: View {
                                 .textSelection(.enabled)
                                 .font(.body.monospaced())
                         } else {
-                            Text("••••••••")
+                            Text("••••••••••••")
                         }
+                    }
+                    if isSensitiveVisible {
+                        passwordStrengthRow(PasswordStrength(password: login.password))
                     }
                 }
                 if let totp = login.totp, !totp.isEmpty {
                     CopyableField(label: String(localized: "TOTP", comment: "Label for a login's TOTP code."), value: totp)
                 }
                 ForEach(login.uris, id: \.self) { uri in
-                    CopyableField(label: String(localized: "URI", comment: "Label for a login's URI."), value: uri)
+                    uriField(uri)
                 }
             }
         }
@@ -230,6 +259,50 @@ struct ItemDetailView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// A row displaying a login URI with a link and copy button.
+    ///
+    /// - Parameter uri: The URI to display.
+    private func uriField(_ uri: String) -> some View {
+        LabeledContent {
+            HStack {
+                if let url = URL(string: uri) {
+                    Link(uri, destination: url)
+                        .lineLimit(1)
+                } else {
+                    Text(uri)
+                        .textSelection(.enabled)
+                        .lineLimit(1)
+                }
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(uri, forType: .string)
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                }
+                .buttonStyle(.borderless)
+                .help(Text(String(localized: "Copy", comment: "Button to copy a field's value.")))
+            }
+        } label: {
+            Text(String(localized: "URI", comment: "Label for a login's URI."))
+        }
+    }
+
+    /// A row displaying the strength of a password.
+    ///
+    /// - Parameter strength: The strength to display.
+    private func passwordStrengthRow(_ strength: PasswordStrength) -> some View {
+        LabeledContent {
+            HStack(spacing: 4) {
+                Image(systemName: strength.systemImage)
+                    .foregroundStyle(strength.color)
+                Text(strength.localizedTitle)
+                    .foregroundStyle(strength.color)
+            }
+        } label: {
+            Text(String(localized: "Strength", comment: "Label for a password's strength."))
         }
     }
 
