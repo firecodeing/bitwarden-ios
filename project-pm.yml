@@ -328,6 +328,7 @@ targets:
     dependencies:
       - package: BitwardenSdk
       - target: BitwardenKit/BitwardenResourcesMac
+      - target: BitwardenKit/Networking
     templates:
       - CommonTarget
     templateAttributes:
@@ -351,6 +352,7 @@ targets:
       sourcesPath: BitwardenMac
     dependencies:
       - target: BitwardenMac
+      - target: BitwardenKit/Networking
       - package: BitwardenSdk
     randomExecutionOrder: true
   BitwardenNotificationExtension:

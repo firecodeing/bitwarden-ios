@@ -15,6 +15,12 @@ final class DefaultVaultService: VaultService {
     /// The store which persists SDK-encrypted ciphers.
     private let cipherStore: CipherStore
 
+    /// The client used to make Bitwarden API and identity requests.
+    private let apiClient: APIClient
+
+    /// The store which persists the signed-in account's session.
+    private let sessionStore: SessionStore
+
     /// The SDK client, present only while the vault is unlocked.
     private var client: Client?
 
@@ -23,7 +29,17 @@ final class DefaultVaultService: VaultService {
     }
 
     var email: String {
-        userKeyStore.email ?? String(localized: "local@bitwarden.local", comment: "Fallback email for the local vault.")
+        sessionStore.session?.email
+            ?? userKeyStore.email
+            ?? String(localized: "local@bitwarden.local", comment: "Fallback email for the local vault.")
+    }
+
+    var isSignedIn: Bool {
+        sessionStore.session != nil
+    }
+
+    var accountEmail: String? {
+        sessionStore.session?.email
     }
 
     /// Initializes the service with the provided stores.
@@ -31,9 +47,18 @@ final class DefaultVaultService: VaultService {
     /// - Parameters:
     ///   - userKeyStore: The store which keeps the vault's secrets in the keychain.
     ///   - cipherStore: The store which persists SDK-encrypted ciphers.
-    init(userKeyStore: UserKeyStore = DefaultUserKeyStore(), cipherStore: CipherStore = DefaultCipherStore()) {
+    ///   - apiClient: The client used to make Bitwarden API and identity requests.
+    ///   - sessionStore: The store which persists the signed-in account's session.
+    init(
+        userKeyStore: UserKeyStore = DefaultUserKeyStore(),
+        cipherStore: CipherStore = DefaultCipherStore(),
+        apiClient: APIClient? = nil,
+        sessionStore: SessionStore = DefaultSessionStore(),
+    ) {
         self.userKeyStore = userKeyStore
         self.cipherStore = cipherStore
+        self.apiClient = apiClient ?? DefaultAPIClient(sessionStore: sessionStore)
+        self.sessionStore = sessionStore
     }
 
     func createVault(email: String, password: String) async throws {
@@ -44,7 +69,11 @@ final class DefaultVaultService: VaultService {
 
     func unlock(password: String) async throws {
         guard !password.isEmpty else { throw VaultServiceError.emptyPassword }
-        try await initializeCrypto(password: password)
+        if let session = sessionStore.session {
+            try await initializeCrypto(password: password, session: session)
+        } else {
+            try await initializeCrypto(password: password)
+        }
     }
 
     func lock() async {
@@ -117,22 +146,145 @@ final class DefaultVaultService: VaultService {
         try await initializeCrypto(userKey: userKey)
     }
 
+    func signIn(email: String, password: String) async throws {
+        guard !password.isEmpty else { throw VaultServiceError.emptyPassword }
+
+        // Complete the pre-login and hash the master password for the server, mirroring the iOS
+        // app's `AuthService.loginWithMasterPassword`.
+        let prelogin = try await performAPI {
+            try await self.apiClient.preLogin(email: email)
+        }
+        let authClient = Self.makeClient()
+        let passwordHash = try await authClient.auth().hashPassword(
+            email: email,
+            password: password,
+            kdfParams: prelogin.sdkKdf,
+            purpose: .serverAuthorization,
+        )
+        let token = try await performAPI {
+            try await self.apiClient.login(email: email, passwordHash: passwordHash)
+        }
+
+        guard let userKey = token.key else {
+            throw VaultServiceError.serverError(String(
+                localized: "The account response did not include the vault keys.",
+                comment: "Message for a login response missing the user key.",
+            ))
+        }
+        let privateKey = token.privateKey ?? Self.placeholderPrivateKey
+
+        // Initialize the SDK's user crypto, which derives the master key from the password and
+        // unwraps the user key from the login response. An incorrect server password throws here
+        // as well. This mirrors the iOS app's `AuthRepository.unlockVaultWithPassword`.
+        let client = Self.makeClient()
+        do {
+            try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
+                userId: nil,
+                kdfParams: token.sdkKdf,
+                email: email,
+                accountCryptographicState: .v1(privateKey: privateKey),
+                method: .masterPasswordUnlock(
+                    password: password,
+                    masterPasswordUnlock: MasterPasswordUnlockData(
+                        kdf: token.sdkKdf,
+                        masterKeyWrappedUserKey: userKey,
+                        salt: email,
+                    ),
+                ),
+                upgradeToken: nil,
+            ))
+        } catch {
+            throw VaultServiceError.incorrectPassword
+        }
+
+        try sessionStore.save(Session(
+            email: email,
+            accessToken: token.accessToken,
+            refreshToken: token.refreshToken,
+            expiresAt: Date().addingTimeInterval(TimeInterval(token.expiresIn)),
+            kdf: token.kdf,
+            kdfIterations: token.kdfIterations,
+            kdfMemory: token.kdfMemory,
+            kdfParallelism: token.kdfParallelism,
+            masterKeyWrappedUserKey: userKey,
+            salt: email,
+            privateKey: privateKey,
+        ))
+        self.client = client
+
+        try await sync()
+    }
+
+    func signOut() async throws {
+        guard sessionStore.session != nil else { return }
+        client = nil
+        try sessionStore.clear()
+        try cipherStore.write([])
+    }
+
+    func sync() async throws {
+        _ = try requireClient()
+        guard sessionStore.session != nil else { throw VaultServiceError.vaultLocked }
+        let response = try await performAPI {
+            try await self.apiClient.sync()
+        }
+
+        // Server ciphers replace stored ciphers with the same id; local-only ciphers are kept
+        // until cipher changes are pushed to the server.
+        let serverCiphers = response.ciphers.map(StoredCipher.init(responseModel:))
+        let merged = Self.merging(server: serverCiphers, into: try cipherStore.read())
+        try cipherStore.write(merged)
+    }
+
+    /// Merges the server's ciphers into the stored ciphers, replacing any stored cipher with the
+    /// same identifier.
+    ///
+    /// - Parameters:
+    ///   - server: The ciphers from the server's sync response.
+    ///   - stored: The locally stored ciphers.
+    /// - Returns: The merged list of ciphers.
+    ///
+    static func merging(server: [StoredCipher], into stored: [StoredCipher]) -> [StoredCipher] {
+        var merged = stored
+        for serverCipher in server {
+            guard let id = serverCipher.id else { continue }
+            if let index = merged.firstIndex(where: { $0.id == id }) {
+                merged[index] = serverCipher
+            } else {
+                merged.append(serverCipher)
+            }
+        }
+        return merged
+    }
+
+    /// Maps API and network errors to vault service errors.
+    private func performAPI<T>(_ operation: () async throws -> T) async throws -> T {
+        do {
+            return try await operation()
+        } catch let error as IdentityTokenRequestError {
+            switch error {
+            case .twoFactorRequired, .twoFactorProvidersNotConfigured:
+                throw VaultServiceError.twoFactorRequired
+            default:
+                throw VaultServiceError.invalidCredentials
+            }
+        } catch let error as ServerError {
+            throw VaultServiceError.serverError(error.message)
+        } catch is URLError {
+            throw VaultServiceError.networkUnavailable
+        }
+    }
+
     /// Initializes the SDK client's user crypto with the provided user key.
     private func initializeCrypto(userKey: String) async throws {
-        let client = Client(settings: ClientSettings(
-            identityUrl: "https://identity.bitwarden.com",
-            apiUrl: "https://api.bitwarden.com",
-            userAgent: "Bitwarden Mac",
-            deviceType: .macOsDesktop,
-            deviceIdentifier: nil,
-            bitwardenClientVersion: nil,
-            bitwardenPackageType: nil,
-        ))
+        let client = Self.makeClient()
         try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
+            userId: nil,
             kdfParams: .pbkdf2(iterations: 600_000),
             email: email,
             accountCryptographicState: .v1(privateKey: Self.placeholderPrivateKey),
             method: .decryptedKey(decryptedUserKey: userKey),
+            upgradeToken: nil,
         ))
         self.client = client
     }
@@ -140,6 +292,54 @@ final class DefaultVaultService: VaultService {
     /// Initializes the SDK client's user crypto with the user key matching the provided password.
     private func initializeCrypto(password: String) async throws {
         try await initializeCrypto(userKey: userKeyStore.userKey(password: password))
+    }
+
+    /// Initializes the SDK client's user crypto for a signed-in account by unwrapping the
+    /// session's stored user key with the provided password.
+    private func initializeCrypto(password: String, session: Session) async throws {
+        let client = Self.makeClient()
+        do {
+            try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
+                userId: nil,
+                kdfParams: session.sdkKdf,
+                email: session.email,
+                accountCryptographicState: .v1(privateKey: session.privateKey),
+                method: .masterPasswordUnlock(
+                    password: password,
+                    masterPasswordUnlock: MasterPasswordUnlockData(
+                        kdf: session.sdkKdf,
+                        masterKeyWrappedUserKey: session.masterKeyWrappedUserKey,
+                        salt: session.salt,
+                    ),
+                ),
+                upgradeToken: nil,
+            ))
+        } catch {
+            throw VaultServiceError.incorrectPassword
+        }
+        self.client = client
+    }
+
+    /// Creates an SDK client for the app's local cryptographic operations.
+    private static func makeClient() -> Client {
+        Client(
+            tokenProvider: NoOpManagedTokens(),
+            settings: Self.clientSettings,
+            managedSettings: ManagedSettingsBindingClient(),
+        )
+    }
+
+    /// The settings used to create SDK clients.
+    private static var clientSettings: ClientSettings {
+        ClientSettings(
+            identityUrl: "https://identity.bitwarden.com",
+            apiUrl: "https://api.bitwarden.com",
+            userAgent: "Bitwarden Mac",
+            deviceType: .macOsDesktop,
+            deviceIdentifier: nil,
+            bitwardenClientVersion: nil,
+            bitwardenPackageType: nil,
+        )
     }
 
     /// Returns the SDK client, throwing if the vault is locked.
@@ -171,5 +371,13 @@ final class DefaultVaultService: VaultService {
     /// Persists the provided ciphers.
     private func writeCiphers(_ ciphers: [StoredCipher]) throws {
         try cipherStore.write(ciphers)
+    }
+}
+
+/// A `ClientManagedTokens` which reports no SDK-managed access token; the app supplies tokens to
+/// the server through its own API client and uses the SDK for local cryptography only.
+private final class NoOpManagedTokens: ClientManagedTokens {
+    func getAccessToken() async -> String? {
+        nil
     }
 }

@@ -21,6 +21,22 @@ struct MainView: View {
             detailView
         }
         .toolbar {
+            if store.isSignedIn {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task { await store.sync() }
+                    } label: {
+                        Label(
+                            String(
+                                localized: "Sync Vault",
+                                comment: "Button to sync the vault with the server.",
+                            ),
+                            systemImage: "arrow.triangle.2.circlepath",
+                        )
+                    }
+                    .disabled(store.isSyncing)
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     ForEach(VaultItemCategory.allCases) { category in

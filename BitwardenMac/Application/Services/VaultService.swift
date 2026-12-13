@@ -5,8 +5,25 @@ protocol VaultService: AnyObject {
     /// Whether the vault has been set up with a master password.
     var isVaultCreated: Bool { get }
 
-    /// The email address associated with the local vault.
+    /// The email address associated with the vault, either from the signed-in account or from the
+    /// local vault.
     var email: String { get }
+
+    /// Whether the user is signed in to a Bitwarden account.
+    var isSignedIn: Bool { get }
+
+    /// The email address of the signed-in account, if any.
+    var accountEmail: String? { get }
+
+    /// Signs in to a Bitwarden account with the provided email and master password, initializes
+    /// the vault's cryptography and syncs the account's vault data.
+    func signIn(email: String, password: String) async throws
+
+    /// Signs out of the Bitwarden account and removes the cached account data.
+    func signOut() async throws
+
+    /// Syncs the signed-in account's vault data with the server.
+    func sync() async throws
 
     /// Creates the local vault with the provided email and master password.
     func createVault(email: String, password: String) async throws

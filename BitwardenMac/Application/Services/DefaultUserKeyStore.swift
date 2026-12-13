@@ -200,6 +200,7 @@ final class DefaultUserKeyStore: UserKeyStore {
     /// - Returns: The 32-byte key-encryption key.
     private static func deriveKey(password: String, salt: Data) -> SymmetricKey {
         var derivedKey = [UInt8](repeating: 0, count: 32)
+        let derivedKeyCount = derivedKey.count
         let passwordData = Data(password.utf8)
         let status = derivedKey.withUnsafeMutableBytes { derivedBuffer in
             passwordData.withUnsafeBytes { passwordBuffer in
@@ -213,7 +214,7 @@ final class DefaultUserKeyStore: UserKeyStore {
                         CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
                         Self.kdfIterations,
                         derivedBuffer.baseAddress?.assumingMemoryBound(to: UInt8.self),
-                        derivedKey.count,
+                        derivedKeyCount,
                     )
                 }
             }

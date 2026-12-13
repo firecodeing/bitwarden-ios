@@ -51,6 +51,9 @@ final class VaultStore: ObservableObject {
     /// Whether the keyboard shortcuts sheet is presented.
     @Published var isShowingShortcutsSheet = false
 
+    /// Whether a sync with the server is in progress.
+    @Published private(set) var isSyncing = false
+
     /// The vault item matching the current selection, if any.
     var selectedItem: VaultItem? {
         items.first { $0.id == selectedItemID }
@@ -80,6 +83,16 @@ final class VaultStore: ObservableObject {
     /// Whether a vault exists and can be unlocked.
     var isVaultCreated: Bool {
         service.isVaultCreated
+    }
+
+    /// Whether the user is signed in to a Bitwarden account.
+    var isSignedIn: Bool {
+        service.isSignedIn
+    }
+
+    /// The email address of the signed-in account, if any.
+    var accountEmail: String? {
+        service.accountEmail
     }
 
     /// Initializes the store with the provided services.
@@ -124,6 +137,9 @@ final class VaultStore: ObservableObject {
         if await perform({ try await service.unlock(password: password) }) {
             state = .unlocked
             startAutoLock()
+            if isSignedIn {
+                await sync()
+            }
         }
     }
 
@@ -134,11 +150,59 @@ final class VaultStore: ObservableObject {
             try await refreshItems()
             state = .unlocked
             startAutoLock()
+            if isSignedIn {
+                await sync()
+            }
         } catch let error as VaultServiceError {
             alertError = error
         } catch {
             alertError = .biometryFailed
         }
+    }
+
+    /// Signs in to a Bitwarden account with the provided credentials and syncs the vault.
+    ///
+    /// - Parameters:
+    ///   - email: The email address of the account.
+    ///   - password: The master password of the account.
+    ///
+    func signIn(email: String, password: String) async {
+        guard !password.isEmpty else {
+            alertError = .emptyPassword
+            return
+        }
+        if await perform({ try await service.signIn(email: email, password: password) }) {
+            state = .unlocked
+            startAutoLock()
+        }
+    }
+
+    /// Signs out of the Bitwarden account and returns to the appropriate vault state.
+    func signOut() async {
+        do {
+            try await service.signOut()
+        } catch let error as VaultServiceError {
+            alertError = error
+            return
+        } catch {
+            alertError = .vaultLocked
+            return
+        }
+        autoLock.stop()
+        state = service.isVaultCreated ? .locked : .settingUp
+        do {
+            try await refreshItems()
+        } catch {
+            items = []
+        }
+    }
+
+    /// Syncs the signed-in account's vault with the server.
+    func sync() async {
+        guard isSignedIn, !isSyncing else { return }
+        isSyncing = true
+        defer { isSyncing = false }
+        await perform { try await service.sync() }
     }
 
     /// Evaluates biometric authentication and, on success, enables biometric unlock.

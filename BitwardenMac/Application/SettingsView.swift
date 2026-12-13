@@ -20,6 +20,9 @@ struct SettingsView: View {
     /// Whether the biometric unlock setup sheet is presented.
     @State private var isPresentingBiometricsSetup = false
 
+    /// Whether the sign-out confirmation is presented.
+    @State private var isPresentingSignOutConfirmation = false
+
     var body: some View {
         Form {
             Section(String(localized: "Security", comment: "Header for the security section of the settings window.")) {
@@ -74,6 +77,47 @@ struct SettingsView: View {
                 }
             }
 
+            if store.isSignedIn {
+                Section(String(localized: "Account", comment: "Header for the account section of the settings window.")) {
+                    LabeledContent(
+                        String(
+                            localized: "Signed in as",
+                            comment: "Label for the email of the signed-in account.",
+                        ),
+                        value: store.accountEmail ?? "",
+                    )
+
+                    Button {
+                        Task { await store.sync() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if store.isSyncing {
+                                ProgressView()
+                                    .controlSize(.small)
+                            }
+                            Text(
+                                String(
+                                    localized: "Sync Now",
+                                    comment: "Button to sync the vault with the server.",
+                                ),
+                            )
+                        }
+                    }
+                    .disabled(store.isSyncing)
+
+                    Button(role: .destructive) {
+                        isPresentingSignOutConfirmation = true
+                    } label: {
+                        Text(
+                            String(
+                                localized: "Sign Out",
+                                comment: "Button to sign out of the account.",
+                            ),
+                        )
+                    }
+                }
+            }
+
             Section(String(localized: "About", comment: "Header for the about section of the settings window.")) {
                 LabeledContent(
                     String(localized: "Version", comment: "Label for the app's version number."),
@@ -92,6 +136,35 @@ struct SettingsView: View {
                 }
             }
             .frame(width: 360)
+        }
+        .confirmationDialog(
+            String(
+                localized: "Sign Out?",
+                comment: "Title for the sign-out confirmation dialog.",
+            ),
+            isPresented: $isPresentingSignOutConfirmation,
+            titleVisibility: .visible,
+        ) {
+            Button(
+                String(
+                    localized: "Sign Out",
+                    comment: "Button to confirm signing out of the account.",
+                ),
+                role: .destructive,
+            ) {
+                Task { await store.signOut() }
+            }
+            Button(
+                String(localized: "Cancel", comment: "Button to cancel the sign-out confirmation."),
+                role: .cancel,
+            ) {}
+        } message: {
+            Text(
+                String(
+                    localized: "Signing out removes your account's data from this device.",
+                    comment: "Message for the sign-out confirmation dialog.",
+                ),
+            )
         }
     }
 

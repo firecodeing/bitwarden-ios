@@ -29,6 +29,9 @@ struct UnlockView: View {
     /// The localized error message to display, if any.
     @State private var errorMessage: String?
 
+    /// Whether the account sign-in sheet is presented.
+    @State private var isShowingSignIn = false
+
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
@@ -88,7 +91,7 @@ struct UnlockView: View {
                     Task {
                         await store.unlockWithBiometrics()
                         if let error = store.alertError {
-                            errorMessage = localizedError(error)
+                            errorMessage = error.localizedDescription
                         }
                     }
                 } label: {
@@ -103,11 +106,39 @@ struct UnlockView: View {
                 .frame(width: 320)
             }
 
+            if mode == .setUp {
+                Button {
+                    isShowingSignIn = true
+                } label: {
+                    Label(
+                        String(
+                            localized: "Sign in to Bitwarden",
+                            comment: "Button to open the account sign-in sheet.",
+                        ),
+                        systemImage: "person.crop.circle",
+                    )
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .frame(width: 320)
+            }
+
             Spacer()
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
+        .sheet(isPresented: $isShowingSignIn) {
+            SignInView { success in
+                isShowingSignIn = false
+                if success {
+                    password = ""
+                    confirmPassword = ""
+                }
+            }
+            .frame(width: 380)
+        }
     }
 
     /// The title of the view.
