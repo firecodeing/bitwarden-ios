@@ -40,6 +40,9 @@ final class VaultStore: ObservableObject {
     /// Whether the new item sheet is presented.
     @Published var isAddingItem = false
 
+    /// The category used for a new item when the add item sheet is presented.
+    @Published var newItemCategory: VaultItemCategory = .login
+
     /// The error to display in an alert, if any.
     @Published var alertError: VaultServiceError?
 
@@ -192,6 +195,19 @@ final class VaultStore: ObservableObject {
         }
     }
 
+    /// Presents the add item sheet for the provided category, defaulting to the category
+    /// matching the current sidebar selection.
+    ///
+    /// - Parameter preferred: The category for the new item, if specified.
+    func beginAddingItem(preferred: VaultItemCategory? = nil) {
+        if let preferred {
+            newItemCategory = preferred
+        } else {
+            newItemCategory = category(for: selectedSidebarCategory)
+        }
+        isAddingItem = true
+    }
+
     /// Copies the provided value to the system pasteboard.
     func copyToPasteboard(_ value: String?) {
         guard let value, !value.isEmpty else { return }
@@ -207,6 +223,19 @@ final class VaultStore: ObservableObject {
     /// The password of the currently selected login.
     var selectedPassword: String? {
         selectedItem?.login?.password
+    }
+
+    /// The vault item category matching the provided sidebar category.
+    ///
+    /// - Parameter sidebarCategory: The sidebar category to map.
+    private func category(for sidebarCategory: SidebarCategory) -> VaultItemCategory {
+        switch sidebarCategory {
+        case .logins: .login
+        case .creditCards: .card
+        case .secureNotes: .secureNote
+        case .identities: .identity
+        default: .login
+        }
     }
 
     /// Refreshes the decrypted item list from the service.
