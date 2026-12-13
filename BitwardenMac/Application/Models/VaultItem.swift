@@ -90,7 +90,7 @@ struct IdentityDetails: Codable, Equatable {
 /// A decrypted vault item.
 struct VaultItem: Identifiable, Equatable {
     /// The identifier of the item.
-    let id: String
+    var id: String
 
     /// The name of the item.
     var name: String
