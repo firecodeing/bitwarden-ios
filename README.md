@@ -26,14 +26,15 @@ This repository also contains a native macOS app target (`BitwardenMac`). After 
 
 The macOS app uses the Bitwarden SDK (`BitwardenSdk` Swift package) for all cryptographic
 operations. The `BitwardenSdk` package pin in `project-common.yml` points at the
-`macos-support-4.0.0-10167` branch of the SDK fork, which adds a macOS deployment target to the
-package. The SDK's `BitwardenFFI` binary release only ships iOS slices, so building for macOS
-requires a macOS xcframework slice first:
+`macos-support-4.0.0-10167` branch of the SDK fork, which is based on the fork's `main`
+(SDK 4.0.0-10296-3bc9600) and adds a macOS deployment target to the package. The SDK's
+`BitwardenFFI` binary release only ships iOS slices, so building for macOS requires a macOS
+xcframework slice first:
 
 1. On a Mac with the Rust toolchain, run `Scripts/build-macos-ffi.sh <output-dir>` from the
    SDK fork's `macos-support-4.0.0-10167` branch. The script builds the `bitwarden-uniffi`
-   static library for macOS from `bitwarden/sdk-internal` and combines it with the upstream iOS
-   xcframework.
+   static library for macOS from the `bitwarden/sdk-internal` fork at `3bc96009` and combines
+   it with the upstream iOS xcframework.
 2. Upload the resulting `BitwardenFFI.xcframework.zip` to a release on the SDK fork and update
    the `BitwardenFFI` binary target URL and checksum in the branch's `Package.swift`.
 
