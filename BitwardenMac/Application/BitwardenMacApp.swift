@@ -6,29 +6,75 @@ struct BitwardenMacApp: App {
     /// The app delegate which handles application-level lifecycle events.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
-    /// The app state which drives the contents of the main window.
-    @StateObject private var appState = AppState()
+    /// The store which drives the contents of the main window.
+    @StateObject private var store = VaultStore()
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environmentObject(appState)
+                .environmentObject(store)
         }
-        .defaultSize(width: 1000, height: 650)
+        .defaultSize(width: 1080, height: 680)
         .commands {
             SidebarCommands()
-            CommandMenu("Vault") {
+            CommandGroup(replacing: .newItem) {
                 Button {
-                    appState.lock()
+                    store.isAddingItem = true
+                } label: {
+                    Text(String(localized: "New Item", comment: "Menu bar command to add a new vault item."))
+                }
+                .keyboardShortcut("n", modifiers: .command)
+                .disabled(store.state != .unlocked)
+            }
+            CommandMenu(String(localized: "Vault", comment: "Title of the vault menu in the menu bar.")) {
+                Button {
+                    store.lock()
                 } label: {
                     Text(String(localized: "Lock Vault", comment: "Menu bar command to lock the vault."))
                 }
                 .keyboardShortcut("l", modifiers: [.command, .control])
-                .disabled(appState.vaultState == .locked)
+                .disabled(store.state != .unlocked)
+
+                Divider()
+
+                categoryCommands
+
+                Divider()
+
+                Button {
+                    store.copyToPasteboard(store.selectedUsername)
+                } label: {
+                    Text(String(localized: "Copy Username", comment: "Menu bar command to copy the selected login's username."))
+                }
+                .keyboardShortcut("u", modifiers: [.command, .shift])
+                .disabled(store.selectedUsername == nil)
+
+                Button {
+                    store.copyToPasteboard(store.selectedPassword)
+                } label: {
+                    Text(String(localized: "Copy Password", comment: "Menu bar command to copy the selected login's password."))
+                }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .disabled(store.selectedPassword == nil)
             }
         }
         Settings {
             SettingsView()
+        }
+    }
+
+    /// The commands for switching the sidebar category with the number keys.
+    @ViewBuilder
+    private var categoryCommands: some View {
+        ForEach(Array(SidebarCategory.allCases.enumerated()), id: \.element.id) { index, category in
+            Button {
+                if store.state == .unlocked {
+                    store.selectedSidebarCategory = category
+                }
+            } label: {
+                Text(category.localizedTitle)
+            }
+            .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
         }
     }
 }
