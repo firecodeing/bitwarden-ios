@@ -44,6 +44,8 @@ fi
 
 # BUILD_DIR nests at different depths for regular builds vs xcodebuild archive, so
 # walk up the directory tree until we find the DerivedData root (contains SourcePackages/).
+# The checkout directory name follows the SPM package identity derived from the package URL:
+# bitwarden-sdk-swift for this fork's repo, sdk-swift for the upstream bitwarden/sdk-swift URL.
 # When LOCAL_SDK=true bootstrap was run, BITWARDEN_SDK_PATH is injected as an Xcode build
 # setting via local-sdk.yml and is already set — skip the search entirely in that case.
 export BITWARDEN_SDK_PATH
@@ -51,10 +53,12 @@ if [ -z "${BITWARDEN_SDK_PATH:-}" ]; then
     _search_dir="$BUILD_DIR"
     BITWARDEN_SDK_PATH=""
     while [ "$_search_dir" != "/" ]; do
-        if [ -d "$_search_dir/SourcePackages/checkouts/sdk-swift" ]; then
-            BITWARDEN_SDK_PATH="$_search_dir/SourcePackages/checkouts/sdk-swift"
-            break
-        fi
+        for _pkg_name in bitwarden-sdk-swift sdk-swift; do
+            if [ -d "$_search_dir/SourcePackages/checkouts/$_pkg_name" ]; then
+                BITWARDEN_SDK_PATH="$_search_dir/SourcePackages/checkouts/$_pkg_name"
+                break 2
+            fi
+        done
         _search_dir="$(dirname "$_search_dir")"
     done
 

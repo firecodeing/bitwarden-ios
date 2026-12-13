@@ -64,7 +64,7 @@ env:
 jobs:
   test:
     name: Test
-    runs-on: xcode-27-xlarge
+    runs-on: macos-26
     timeout-minutes: 50
     permissions:
       contents: read
@@ -286,14 +286,12 @@ jobs:
 
   test-macos:
     name: Test macOS
-    runs-on: xcode-27-xlarge
+    runs-on: macos-26
     timeout-minutes: 120
     permissions:
       contents: read
     env:
       _XCODE_VERSION: ${{ inputs.xcode-version }}
-      _SDK_INTERNAL_REF: 3bc960095e35f0adfcfe4d24079a9cebe1b10481
-      CARGO_TARGET_DIR: ${{ github.workspace }}/../cargo-target
 
     steps:
       - name: Log inputs to job summary
@@ -334,32 +332,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-mint-
 
-      - name: Restore Cargo build cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ github.workspace }}/../cargo-target
-          key: ${{ runner.os }}-cargo-macos-ffi-${{ env._SDK_INTERNAL_REF }}
-
-      - name: Install Homebrew Dependencies
+      - name: Install Homebrew Dependencies and run bootstrap.sh
         run: |
           brew update
           brew bundle
-
-      - name: Build macOS FFI slice
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SDK_INTERNAL_REF: ${{ env._SDK_INTERNAL_REF }}
-        run: ./Scripts/setup-macos-ffi.sh
-
-      - name: Save Cargo build cache
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ github.workspace }}/../cargo-target
-          key: ${{ runner.os }}-cargo-macos-ffi-${{ env._SDK_INTERNAL_REF }}
-
-      - name: Bootstrap with local SDK
-        run: LOCAL_SDK_SWIFT=true ./Scripts/bootstrap.sh
+          ./Scripts/bootstrap.sh
 
       - name: Test
         run: |
