@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A rounded, colorful icon tile for a vault item category, matching the tiles used throughout
 /// the vault lists and detail views. The tile colors adapt to light and dark mode through the
-/// asset catalog.
+/// shared `BitwardenResources` color assets.
 struct CategoryIconView: View {
     /// The category to display an icon for.
     let category: VaultItemCategory
@@ -24,10 +24,10 @@ struct CategoryIconView: View {
     /// The adaptive color representing the category.
     private var color: Color {
         switch category {
-        case .login: Color("categoryLogin")
-        case .secureNote: Color("categorySecureNote")
-        case .card: Color("categoryCard")
-        case .identity: Color("categoryIdentity")
+        case .login: Color(bwResource: "categoryLogin")
+        case .secureNote: Color(bwResource: "categorySecureNote")
+        case .card: Color(bwResource: "categoryCard")
+        case .identity: Color(bwResource: "categoryIdentity")
         }
     }
 }

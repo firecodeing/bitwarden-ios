@@ -8,42 +8,40 @@ struct SidebarView: View {
     var body: some View {
         List(selection: $store.selectedSidebarCategory) {
             Section {
-                ForEach(SidebarCategory.mainCategories) { category in
-                    Label {
-                        HStack {
-                            Text(category.localizedTitle)
-                            Spacer()
-                            Text("\(store.itemCounts[category, default: 0])")
-                                .foregroundStyle(.secondary)
-                                .font(.callout.monospacedDigit())
-                        }
-                    } icon: {
-                        Image(systemName: category.systemImage)
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    .tag(category)
-                }
-            } header: {
-                Text(String(localized: "Categories", comment: "Header for the categories section of the sidebar."))
+                row(.allItems)
+                row(.favorites)
             }
 
-            Section {
-                Label {
-                    HStack {
-                        Text(SidebarCategory.trash.localizedTitle)
-                        Spacer()
-                        Text("\(store.itemCounts[SidebarCategory.trash, default: 0])")
-                            .foregroundStyle(.secondary)
-                            .font(.callout.monospacedDigit())
-                    }
-                } icon: {
-                    Image(systemName: SidebarCategory.trash.systemImage)
-                        .foregroundStyle(Color.accentColor)
+            Section(String(localized: "Categories", comment: "Header for the categories section of the sidebar.")) {
+                ForEach([SidebarCategory.logins, .creditCards, .secureNotes, .identities]) { category in
+                    row(category)
                 }
-                .tag(SidebarCategory.trash)
+            }
+
+            Section(String(localized: "Other", comment: "Header for the archive section of the sidebar.")) {
+                row(.trash)
             }
         }
         .listStyle(.sidebar)
         .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
+    }
+
+    /// A sidebar row for the provided category.
+    ///
+    /// - Parameter category: The category to display.
+    private func row(_ category: SidebarCategory) -> some View {
+        HStack {
+            Label {
+                Text(category.localizedTitle)
+                Spacer()
+                Text("\(store.itemCounts[category, default: 0])")
+                    .foregroundStyle(.secondary)
+                    .font(.callout.monospacedDigit())
+            } icon: {
+                Image(systemName: category.systemImage)
+                    .foregroundStyle(Color.accentColor)
+            }
+        }
+        .tag(category)
     }
 }
