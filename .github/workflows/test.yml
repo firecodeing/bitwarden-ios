@@ -64,7 +64,7 @@ env:
 jobs:
   test:
     name: Test
-    runs-on: xcode-27-xlarge
+    runs-on: macos-26
     timeout-minutes: 50
     permissions:
       contents: read
@@ -286,7 +286,7 @@ jobs:
 
   test-macos:
     name: Test macOS
-    runs-on: xcode-27-xlarge
+    runs-on: macos-26
     timeout-minutes: 120
     permissions:
       contents: read
