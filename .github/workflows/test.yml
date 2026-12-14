@@ -221,23 +221,6 @@ jobs:
           xcresultparser -f -o cli "$_TESTS_RESULT_BUNDLE_PATH"
           xcresultparser -f -o txt "$_TESTS_RESULT_BUNDLE_PATH" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Convert coverage to Cobertura
-        run: |
-          set -o pipefail && \
-            xcresultparser --output-format cobertura \
-            "$_TESTS_RESULT_BUNDLE_PATH" > "$_COVERAGE_PATH"
-
-      - name: Upload test reports
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with:
-          name: test-reports
-          compression-level: 9
-          path: |
-            ${{ env._COVERAGE_PATH }}
-            ${{ env._TESTS_RESULT_BUNDLE_PATH }}
-            ${{ env._BUILD_RESULT_BUNDLE_PATH }}
-
   report:
     name: Process Test Reports
     needs: test
@@ -259,30 +242,6 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: test-reports
-
-      - name: Upload to codecov.io
-        id: upload-to-codecov
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
-        continue-on-error: true
-        with:
-          files: coverage.xml
-          fail_ci_if_error: true
-          version: v11.2.3 # Do not bump until this is fixed: https://github.com/getsentry/prevent-cli/issues/101
-
-      - name: Comment PR if tests failed
-        if: steps.upload-to-codecov.outcome == 'failure'
-        env:
-            PR_NUMBER: ${{ github.event.number }}
-            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-            RUN_ACTOR: ${{ github.triggering_actor }}
-        run: |
-          echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
-          echo "> Uploading code coverage report failed. Please check the \"Upload to codecov.io\" step of \"Process Test Reports\" job for more details." >> "$GITHUB_STEP_SUMMARY"
-
-          if [ ! -z "$PR_NUMBER" ]; then
-            message=$'> [!WARNING]\n> @'$RUN_ACTOR' Uploading code coverage report failed. Please check the "Upload to codecov.io" step of [Process Test Reports job]('$_GITHUB_ACTION_RUN_URL') for more details.'
-            gh pr comment --repo "$GITHUB_REPOSITORY" "$PR_NUMBER" --body "$message"
-          fi
 
   test-macos:
     name: Test macOS
