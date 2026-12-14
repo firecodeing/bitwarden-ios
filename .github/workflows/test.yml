@@ -349,5 +349,5 @@ jobs:
             -resultBundlePath build/bwpm-macos-tests.xcresult \
             -test-timeouts-enabled yes \
             -maximum-test-execution-time-allowance 10 \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
             -quiet
