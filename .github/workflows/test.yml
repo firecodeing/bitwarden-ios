@@ -350,7 +350,6 @@ jobs:
             -test-timeouts-enabled yes \
             -maximum-test-execution-time-allowance 10 \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
-            ENABLE_DEBUG_DYLIB=NO \
             -quiet
 
       - name: Collect launch diagnostics

@@ -346,7 +346,7 @@ targets:
       base:
         BUNDLE_LOADER: "$(TEST_HOST)"
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/BitwardenMac.app/Contents/MacOS/BitwardenMac"
-        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_FILE: BitwardenMac/Application/TestHelpers/Support/Info.plist
     templates:
       - TestTarget
     templateAttributes:
