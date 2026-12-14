@@ -445,8 +445,6 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
     /// `sync()` throws `vaultLocked` when the user isn't signed in.
     func test_sync_notSignedIn() async throws {
-        try await Self.signIn(subject: subject, apiClient: apiClient)
-
         await assertAsyncThrows(error: VaultServiceError.vaultLocked) {
             try await self.subject.sync()
         }
