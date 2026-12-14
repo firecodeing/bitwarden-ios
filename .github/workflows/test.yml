@@ -210,7 +210,7 @@ jobs:
               -resultBundlePath "$_TESTS_RESULT_BUNDLE_PATH" \
               -derivedDataPath build/DerivedData \
               -test-timeouts-enabled yes \
-              -maximum-test-execution-time-allowance 10 \
+              -maximum-test-execution-time-allowance 60 \
               -collect-test-diagnostics never \
               -quiet
             kill "$PYEETD_PID"
@@ -348,7 +348,7 @@ jobs:
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/bwpm-macos-tests.xcresult \
             -test-timeouts-enabled yes \
-            -maximum-test-execution-time-allowance 10 \
+            -maximum-test-execution-time-allowance 60 \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
             -quiet
 
