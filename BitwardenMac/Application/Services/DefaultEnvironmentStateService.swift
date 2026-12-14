@@ -1,4 +1,4 @@
-import BitwardenKit
+import BitwardenKitMac
 import Foundation
 
 /// The macOS `EnvironmentStateService` implementation, which persists the app's environment URLs

@@ -1,4 +1,4 @@
-import BitwardenKit
+import BitwardenKitMac
 import BitwardenSdk
 import Foundation
 

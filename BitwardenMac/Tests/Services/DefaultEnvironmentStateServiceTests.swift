@@ -1,4 +1,4 @@
-import BitwardenKit
+import BitwardenKitMac
 import XCTest
 
 @testable import BitwardenMac
