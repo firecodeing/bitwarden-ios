@@ -14,7 +14,7 @@ final class MockUserKeyStore: UserKeyStore {
     var createVaultResult: Result<Void, Error> = .success(())
 
     /// The result returned by `userKey(password:)`.
-    var userKeyResult: Result<String, Error> = .success(Self.exampleUserKey)
+    var userKeyResult: Result<String, Error> = .success(MockUserKeyStore.exampleUserKey)
 
     /// The email and password passed to `createVault(email:password:)`.
     private(set) var createVaultCalls: [(email: String, password: String)] = []
@@ -36,7 +36,7 @@ final class MockUserKeyStore: UserKeyStore {
     var enableBiometricUnlockResult: Result<Void, Error> = .success(())
 
     /// The result returned by `biometricUserKey()`.
-    var biometricUserKeyResult: Result<String, Error> = .success(Self.exampleUserKey)
+    var biometricUserKeyResult: Result<String, Error> = .success(MockUserKeyStore.exampleUserKey)
 
     /// Whether a biometric-protected copy of the user key has been stored.
     private(set) var isBiometricUnlockEnabledState = false

@@ -75,18 +75,33 @@ class DefaultUserKeyStoreTests: BitwardenMacTestCase {
     func test_createVault_doesNotStorePlaintextPassword() throws {
         try subject.createVault(email: "user@example.com", password: "password123")
 
-        let query: [String: Any] = [
+        let itemsQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecReturnData as String: true,
+            kSecReturnAttributes as String: true,
             kSecMatchLimit as String: kSecMatchLimitAll,
         ]
         var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        let status = SecItemCopyMatching(itemsQuery as CFDictionary, &result)
         XCTAssertEqual(status, errSecSuccess)
         let items = (result as? [[String: Any]]) ?? []
         XCTAssertGreaterThan(items.count, 0)
-        let storedData = items.compactMap { $0[kSecValueData as String] as? Data }.reduce(Data(), +)
+
+        let storedData = items.compactMap { item -> Data? in
+            guard let account = item[kSecAttrAccount as String] as? String else { return nil }
+            let dataQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne,
+            ]
+            var dataResult: AnyObject?
+            guard SecItemCopyMatching(dataQuery as CFDictionary, &dataResult) == errSecSuccess else {
+                return nil
+            }
+            return dataResult as? Data
+        }.reduce(Data(), +)
         XCTAssertNil(String(data: storedData, encoding: .utf8)?.range(of: "password123"))
     }
 

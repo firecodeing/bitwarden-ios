@@ -32,6 +32,7 @@ public extension Color {
     ///
     /// - Returns: Whether a `Color` is considered light based off of its luminance.
     ///
+    #if canImport(UIKit)
     func isLight() -> Bool {
         // algorithm from: http://www.w3.org/WAI/ER/WD-AERT/#color-contrast
         let uiColor = UIColor(self)
@@ -45,4 +46,5 @@ public extension Color {
         let luminance = ((red * 299) + (green * 587) + (blue * 114)) / 1000
         return luminance >= 0.65
     }
+    #endif
 }

@@ -15,9 +15,18 @@ protocol VaultService: AnyObject {
     /// The email address of the signed-in account, if any.
     var accountEmail: String? { get }
 
+    /// The host of the server the app communicates with.
+    var serverHost: String { get }
+
     /// Signs in to a Bitwarden account with the provided email and master password, initializes
     /// the vault's cryptography and syncs the account's vault data.
-    func signIn(email: String, password: String) async throws
+    ///
+    /// - Parameters:
+    ///   - email: The email address of the account.
+    ///   - password: The master password of the account.
+    ///   - serverURL: The base URL of a self-hosted server, or `nil` to use the previously
+    ///     configured server or the default Bitwarden server.
+    func signIn(email: String, password: String, serverURL: URL?) async throws
 
     /// Signs out of the Bitwarden account and removes the cached account data.
     func signOut() async throws

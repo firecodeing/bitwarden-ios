@@ -64,6 +64,7 @@ class APIClientTests: BitwardenMacTestCase {
           "expires_in": 3600,
           "token_type": "Bearer",
           "refresh_token": "refreshToken",
+          "ForcePasswordReset": false,
           "Key": "2.userKey|userKey==|userKey==",
           "PrivateKey": "2.privateKey|privateKey==|privateKey==",
           "Kdf": 0,

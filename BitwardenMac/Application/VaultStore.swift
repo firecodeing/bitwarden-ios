@@ -95,6 +95,11 @@ final class VaultStore: ObservableObject {
         service.accountEmail
     }
 
+    /// The host of the server the vault syncs with.
+    var serverHost: String {
+        service.serverHost
+    }
+
     /// Initializes the store with the provided services.
     ///
     /// - Parameters:
@@ -165,13 +170,14 @@ final class VaultStore: ObservableObject {
     /// - Parameters:
     ///   - email: The email address of the account.
     ///   - password: The master password of the account.
-    ///
-    func signIn(email: String, password: String) async {
+    ///   - serverURL: The base URL of a self-hosted server, or `nil` to use the previously
+    ///     configured server or the default Bitwarden server.
+    func signIn(email: String, password: String, serverURL: URL?) async {
         guard !password.isEmpty else {
             alertError = .emptyPassword
             return
         }
-        if await perform({ try await service.signIn(email: email, password: password) }) {
+        if await perform({ try await service.signIn(email: email, password: password, serverURL: serverURL) }) {
             state = .unlocked
             startAutoLock()
         }

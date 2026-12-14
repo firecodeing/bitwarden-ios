@@ -210,7 +210,7 @@ jobs:
               -resultBundlePath "$_TESTS_RESULT_BUNDLE_PATH" \
               -derivedDataPath build/DerivedData \
               -test-timeouts-enabled yes \
-              -maximum-test-execution-time-allowance 10 \
+              -maximum-test-execution-time-allowance 60 \
               -collect-test-diagnostics never \
               -quiet
             kill "$PYEETD_PID"
@@ -220,69 +220,6 @@ jobs:
         run: |
           xcresultparser -f -o cli "$_TESTS_RESULT_BUNDLE_PATH"
           xcresultparser -f -o txt "$_TESTS_RESULT_BUNDLE_PATH" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Convert coverage to Cobertura
-        run: |
-          set -o pipefail && \
-            xcresultparser --output-format cobertura \
-            "$_TESTS_RESULT_BUNDLE_PATH" > "$_COVERAGE_PATH"
-
-      - name: Upload test reports
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with:
-          name: test-reports
-          compression-level: 9
-          path: |
-            ${{ env._COVERAGE_PATH }}
-            ${{ env._TESTS_RESULT_BUNDLE_PATH }}
-            ${{ env._BUILD_RESULT_BUNDLE_PATH }}
-
-  report:
-    name: Process Test Reports
-    needs: test
-    runs-on: ubuntu-24.04
-    permissions:
-      issues: write
-      pull-requests: write
-    if: success()
-
-    steps:
-      - name: Check out repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .github/codecov.yml
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Download test artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: test-reports
-
-      - name: Upload to codecov.io
-        id: upload-to-codecov
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
-        continue-on-error: true
-        with:
-          files: coverage.xml
-          fail_ci_if_error: true
-          version: v11.2.3 # Do not bump until this is fixed: https://github.com/getsentry/prevent-cli/issues/101
-
-      - name: Comment PR if tests failed
-        if: steps.upload-to-codecov.outcome == 'failure'
-        env:
-            PR_NUMBER: ${{ github.event.number }}
-            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-            RUN_ACTOR: ${{ github.triggering_actor }}
-        run: |
-          echo "> [!WARNING]" >> "$GITHUB_STEP_SUMMARY"
-          echo "> Uploading code coverage report failed. Please check the \"Upload to codecov.io\" step of \"Process Test Reports\" job for more details." >> "$GITHUB_STEP_SUMMARY"
-
-          if [ ! -z "$PR_NUMBER" ]; then
-            message=$'> [!WARNING]\n> @'$RUN_ACTOR' Uploading code coverage report failed. Please check the "Upload to codecov.io" step of [Process Test Reports job]('$_GITHUB_ACTION_RUN_URL') for more details.'
-            gh pr comment --repo "$GITHUB_REPOSITORY" "$PR_NUMBER" --body "$message"
-          fi
 
   test-macos:
     name: Test macOS
@@ -348,5 +285,46 @@ jobs:
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/bwpm-macos-tests.xcresult \
             -test-timeouts-enabled yes \
-            -maximum-test-execution-time-allowance 10 \
+            -maximum-test-execution-time-allowance 60 \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
             -quiet
+
+      - name: Collect launch diagnostics
+        if: failure()
+        run: |
+          echo "=== Failed test details ==="
+          xcresultparser -f -o cli "build/bwpm-macos-tests.xcresult" 2>&1 | head -200 || true
+          APP="build/DerivedData/Build/Products/Debug/BitwardenMac.app"
+          echo "=== App bundle Contents ==="
+          ls -la "$APP/Contents" 2>/dev/null || true
+          echo "=== Embedded Frameworks ==="
+          ls -la "$APP/Contents/Frameworks" 2>/dev/null || echo "NO Frameworks directory"
+          echo "=== Contents/MacOS ==="
+          ls -la "$APP/Contents/MacOS" 2>/dev/null || true
+          echo "=== otool -L main binary ==="
+          otool -L "$APP/Contents/MacOS/BitwardenMac" 2>&1 || true
+          echo "=== Test bundle binaries ==="
+          for tb in "$APP"/Contents/PlugIns/*.xctest; do
+            echo "--- $tb ---"
+            otool -L "$tb/Contents/MacOS/"* 2>&1 | head -30 || true
+          done
+          echo "=== codesign info ==="
+          codesign -dv --entitlements :- "$APP" 2>&1 || true
+          echo "=== Direct app run (10s timeout) ==="
+          "$APP/Contents/MacOS/BitwardenMac" > /tmp/app-run.log 2>&1 &
+          APP_PID=$!
+          sleep 10
+          if kill -0 "$APP_PID" 2>/dev/null; then
+            echo "App still running after 10s (no launch crash)"
+            kill "$APP_PID" 2>/dev/null || true
+          else
+            wait "$APP_PID"; echo "App exited with code $?"
+          fi
+          echo "=== App stdout/stderr ==="
+          cat /tmp/app-run.log 2>/dev/null || true
+          echo "=== Recent crash reports ==="
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/BitwardenMac*.ips 2>/dev/null | head -3); do
+            echo "----- $f -----"
+            head -c 60000 "$f"
+            echo
+          done

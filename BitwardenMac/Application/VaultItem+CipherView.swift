@@ -4,7 +4,7 @@ import Foundation
 extension VaultItem {
     /// Creates a vault item from a decrypted `CipherView` produced by the SDK.
     init(cipherView: CipherView) {
-        id = cipherView.id ?? UUID().uuidString
+        id = (cipherView.id ?? UUID().uuidString).lowercased()
         name = cipherView.name
         category = VaultItemCategory(cipherTypeRawValue: cipherView.type.rawValue) ?? .login
         notes = cipherView.notes

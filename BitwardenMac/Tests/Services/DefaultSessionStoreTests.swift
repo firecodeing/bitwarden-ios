@@ -63,7 +63,7 @@ class DefaultSessionStoreTests: BitwardenMacTestCase {
     /// `session` is `nil` when the keychain contains malformed data.
     func test_session_malformedData() throws {
         let data = Data("not a session".utf8)
-        var query = [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: subject.service,
             kSecAttrAccount as String: "session",

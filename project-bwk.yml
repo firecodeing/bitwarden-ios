@@ -27,6 +27,7 @@ schemes:
     build:
       targets:
         BitwardenKit: all
+        BitwardenKitMac: all
         BitwardenKitTests: [test]
         BitwardenKitSnapshotTests: [test]
         BitwardenKitViewInspectorTests: [test]
@@ -169,6 +170,32 @@ targets:
       - package: BitwardenSdk
       - target: BitwardenSdkMocks
       - target: TestHelpers
+  BitwardenKitMac:
+    type: framework
+    platform: macOS
+    configFiles:
+      Debug: Configs/BitwardenKit-Debug.xcconfig
+      Release: Configs/BitwardenKit-Release.xcconfig
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: true
+        INFOPLIST_FILE: BitwardenKit/Info.plist
+    sources:
+      - path: BitwardenKit/Core/Platform/Extensions/Error+Networking.swift
+      - path: BitwardenKit/Core/Platform/Extensions/Logger+Bitwarden.swift
+      - path: BitwardenKit/Core/Platform/Extensions/String.swift
+      - path: BitwardenKit/Core/Platform/Extensions/URL.swift
+      - path: BitwardenKit/Core/Platform/Models/Domain/EnvironmentURLData.swift
+      - path: BitwardenKit/Core/Platform/Models/Domain/EnvironmentURLs.swift
+      - path: BitwardenKit/Core/Platform/Models/Enum/RegionType.swift
+      - path: BitwardenKit/Core/Platform/Services/API/Errors/NonLoggableError.swift
+      - path: BitwardenKit/Core/Platform/Services/EnvironmentService.swift
+      - path: BitwardenKit/Core/Platform/Services/EnvironmentStateService.swift
+      - path: BitwardenKit/Core/Platform/Services/ErrorReporter/ErrorReporter.swift
+      - path: BitwardenKit/Core/Platform/Services/ErrorReporter/BitwardenError.swift
+      - path: BitwardenKit/Core/Platform/Utilities/BitwardenLogger.swift
+      - path: BitwardenKit/Core/Platform/Utilities/OSLogErrorReporter.swift
+      - path: BitwardenKit/UI/Platform/Application/Extensions/Color.swift
   BitwardenKitTests:
     type: bundle.unit-test
     platform: iOS
