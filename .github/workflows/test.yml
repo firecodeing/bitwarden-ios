@@ -355,6 +355,8 @@ jobs:
       - name: Collect launch diagnostics
         if: failure()
         run: |
+          echo "=== Failed test details ==="
+          xcresultparser -f -o cli "build/bwpm-macos-tests.xcresult" 2>&1 | head -200 || true
           APP="build/DerivedData/Build/Products/Debug/BitwardenMac.app"
           echo "=== App bundle Contents ==="
           ls -la "$APP/Contents" 2>/dev/null || true
