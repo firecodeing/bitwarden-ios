@@ -350,6 +350,7 @@ jobs:
             -test-timeouts-enabled yes \
             -maximum-test-execution-time-allowance 10 \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
+            ENABLE_DEBUG_DYLIB=NO \
             -quiet
 
       - name: Collect launch diagnostics
@@ -360,8 +361,15 @@ jobs:
           ls -la "$APP/Contents" 2>/dev/null || true
           echo "=== Embedded Frameworks ==="
           ls -la "$APP/Contents/Frameworks" 2>/dev/null || echo "NO Frameworks directory"
+          echo "=== Contents/MacOS ==="
+          ls -la "$APP/Contents/MacOS" 2>/dev/null || true
           echo "=== otool -L main binary ==="
           otool -L "$APP/Contents/MacOS/BitwardenMac" 2>&1 || true
+          echo "=== Test bundle binaries ==="
+          for tb in "$APP"/Contents/PlugIns/*.xctest; do
+            echo "--- $tb ---"
+            otool -L "$tb/Contents/MacOS/"* 2>&1 | head -30 || true
+          done
           echo "=== codesign info ==="
           codesign -dv --entitlements :- "$APP" 2>&1 || true
           echo "=== Direct app run (10s timeout) ==="
@@ -379,6 +387,6 @@ jobs:
           echo "=== Recent crash reports ==="
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/BitwardenMac*.ips 2>/dev/null | head -3); do
             echo "----- $f -----"
-            head -c 4000 "$f"
+            head -c 60000 "$f"
             echo
           done
