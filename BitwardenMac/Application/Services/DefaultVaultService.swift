@@ -5,16 +5,16 @@ import Foundation
 /// The default `VaultService` implementation, which delegates all cryptographic operations to the
 /// Bitwarden SDK and persists only SDK-encrypted output.
 final class DefaultVaultService: VaultService {
-    /// A syntactically valid placeholder for the encrypted account private key. The local vault
-    /// performs only symmetric cryptography, for which the user key alone is sufficient; the SDK
-    /// logs a warning and continues when this placeholder cannot be unwrapped.
+    /// A syntactically valid placeholder for the encrypted account private key. The vault
+    /// performs only symmetric cryptography for the user key alone; the SDK logs a warning and
+    /// continues when this placeholder cannot be unwrapped.
     private static let placeholderPrivateKey = "2.AAAAAAAAAAAAAAAAAAAAAA==|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
-    /// The identifier of the app's single local account, which the SDK requires in order to
-    /// initialize and persist per-user cryptographic state.
+    /// The identifier the SDK requires in order to initialize per-user cryptographic state for
+    /// the app's single account.
     private static let localUserId = "00000000-0000-0000-0000-000000000001"
 
-    /// The store which keeps the vault's secrets in the keychain.
+    /// The store which manages the biometric-protected user key in the keychain.
     private let userKeyStore: UserKeyStore
 
     /// The store which persists SDK-encrypted ciphers.
@@ -39,16 +39,6 @@ final class DefaultVaultService: VaultService {
     /// The SDK client, present only while the vault is unlocked.
     private var client: Client?
 
-    var isVaultCreated: Bool {
-        userKeyStore.hasMasterPassword
-    }
-
-    var email: String {
-        sessionStore.session?.email
-            ?? userKeyStore.email
-            ?? String(localized: "local@bitwarden.local", comment: "Fallback email for the local vault.")
-    }
-
     var isSignedIn: Bool {
         sessionStore.session != nil
     }
@@ -66,7 +56,8 @@ final class DefaultVaultService: VaultService {
     /// Initializes the service with the provided stores.
     ///
     /// - Parameters:
-    ///   - userKeyStore: The store which keeps the vault's secrets in the keychain.
+    ///   - userKeyStore: The store which manages the biometric-protected user key in the
+    ///     keychain.
     ///   - cipherStore: The store which persists SDK-encrypted ciphers.
     ///   - apiClient: The client used to make Bitwarden API and identity requests.
     ///   - sessionStore: The store which persists the signed-in account's session.
@@ -99,19 +90,10 @@ final class DefaultVaultService: VaultService {
         )
     }
 
-    func createVault(email: String, password: String) async throws {
-        guard !password.isEmpty else { throw VaultServiceError.emptyPassword }
-        try userKeyStore.createVault(email: email, password: password)
-        try await initializeCrypto(password: password)
-    }
-
     func unlock(password: String) async throws {
         guard !password.isEmpty else { throw VaultServiceError.emptyPassword }
-        if let session = sessionStore.session {
-            try await initializeCrypto(password: password, session: session)
-        } else {
-            try await initializeCrypto(password: password)
-        }
+        guard let session = sessionStore.session else { throw VaultServiceError.vaultLocked }
+        try await initializeCrypto(password: password, session: session)
     }
 
     func lock() async {
@@ -163,7 +145,7 @@ final class DefaultVaultService: VaultService {
     }
 
     var isBiometricUnlockAvailable: Bool {
-        userKeyStore.isBiometricUnlockAvailable && isVaultCreated
+        userKeyStore.isBiometricUnlockAvailable && isSignedIn
     }
 
     var isBiometricUnlockEnabled: Bool {
@@ -171,8 +153,10 @@ final class DefaultVaultService: VaultService {
     }
 
     func enableBiometricUnlock(password: String) async throws {
-        guard isVaultCreated else { throw VaultServiceError.vaultLocked }
-        try await userKeyStore.enableBiometricUnlock(password: password)
+        guard let session = sessionStore.session else { throw VaultServiceError.vaultLocked }
+        let client = try await initializeCrypto(password: password, session: session)
+        let userKey = try await client.crypto().getUserEncryptionKey()
+        try await userKeyStore.storeBiometricKey(userKey)
     }
 
     func disableBiometricUnlock() throws {
@@ -180,8 +164,9 @@ final class DefaultVaultService: VaultService {
     }
 
     func unlockWithBiometrics() async throws {
+        guard let session = sessionStore.session else { throw VaultServiceError.vaultLocked }
         let userKey = try await userKeyStore.biometricUserKey()
-        try await initializeCrypto(userKey: userKey)
+        try await initializeCrypto(userKey: userKey, email: session.email)
     }
 
     func signIn(email: String, password: String, serverURL: URL?) async throws {
@@ -264,6 +249,7 @@ final class DefaultVaultService: VaultService {
         guard sessionStore.session != nil else { return }
         client = nil
         try sessionStore.clear()
+        try userKeyStore.removeAll()
         try cipherStore.write([])
     }
 
@@ -320,8 +306,8 @@ final class DefaultVaultService: VaultService {
         }
     }
 
-    /// Initializes the SDK client's user crypto with the provided user key.
-    private func initializeCrypto(userKey: String) async throws {
+    /// Initializes the SDK client's user crypto with the provided decrypted user key.
+    private func initializeCrypto(userKey: String, email: String) async throws {
         let client = makeClient()
         try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
             userId: Self.localUserId,
@@ -334,14 +320,10 @@ final class DefaultVaultService: VaultService {
         self.client = client
     }
 
-    /// Initializes the SDK client's user crypto with the user key matching the provided password.
-    private func initializeCrypto(password: String) async throws {
-        try await initializeCrypto(userKey: userKeyStore.userKey(password: password))
-    }
-
     /// Initializes the SDK client's user crypto for a signed-in account by unwrapping the
     /// session's stored user key with the provided password.
-    private func initializeCrypto(password: String, session: Session) async throws {
+    @discardableResult
+    private func initializeCrypto(password: String, session: Session) async throws -> Client {
         let client = makeClient()
         do {
             try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
@@ -363,9 +345,10 @@ final class DefaultVaultService: VaultService {
             throw VaultServiceError.incorrectPassword
         }
         self.client = client
+        return client
     }
 
-    /// Creates an SDK client for the app's local cryptographic operations.
+    /// Creates an SDK client for the app's cryptographic operations.
     private func makeClient() -> Client {
         Client(
             tokenProvider: NoOpManagedTokens(),

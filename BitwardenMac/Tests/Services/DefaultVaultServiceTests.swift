@@ -43,25 +43,6 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
     // MARK: Tests
 
-    /// `createVault(email:password:)` throws `emptyPassword` for an empty password and doesn't
-    /// touch the user key store.
-    func test_createVault_emptyPassword() async {
-        await assertAsyncThrows(error: VaultServiceError.emptyPassword) {
-            try await self.subject.createVault(email: "user@example.com", password: "")
-        }
-        XCTAssertTrue(userKeyStore.createVaultCalls.isEmpty)
-    }
-
-    /// `createVault(email:password:)` stores the vault secrets and reports the vault as created.
-    func test_createVault_success() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
-
-        XCTAssertEqual(userKeyStore.createVaultCalls.count, 1)
-        XCTAssertEqual(userKeyStore.createVaultCalls[0].email, "user@example.com")
-        XCTAssertTrue(subject.isVaultCreated)
-        XCTAssertEqual(subject.email, "user@example.com")
-    }
-
     /// `unlock(password:)` throws `emptyPassword` for an empty password.
     func test_unlock_emptyPassword() async {
         await assertAsyncThrows(error: VaultServiceError.emptyPassword) {
@@ -69,13 +50,21 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         }
     }
 
-    /// `unlock(password:)` throws when the provided password doesn't match the stored master
+    /// `unlock(password:)` throws when the provided password doesn't match the account's master
     /// password.
     func test_unlock_incorrectPassword() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
+        await subject.lock()
 
         await assertAsyncThrows(error: VaultServiceError.incorrectPassword) {
-            try await subject.unlock(password: "wrong-password")
+            try await self.subject.unlock(password: "wrong-password")
+        }
+    }
+
+    /// `unlock(password:)` throws `vaultLocked` when the user isn't signed in.
+    func test_unlock_notSignedIn() async {
+        await assertAsyncThrows(error: VaultServiceError.vaultLocked) {
+            try await self.subject.unlock(password: "password123")
         }
     }
 
@@ -92,7 +81,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
     /// `lock()` discards the in-memory crypto keys, requiring the vault to be unlocked again.
     func test_lock() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
 
         await subject.lock()
 
@@ -101,7 +90,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
     /// A saved item can be read back, decrypted by the SDK.
     func test_save_roundTrip() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
         var item = VaultItem.fixture(name: "My Item", category: .login)
         item.login?.username = "user@example.com"
         item.login?.password = "hunter2"
@@ -118,7 +107,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
     /// `delete(id:)` marks the item as deleted without removing it from the store.
     func test_delete_movesToTrash() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
         let item = VaultItem.fixture()
         try await subject.save(item)
 
@@ -130,7 +119,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
     /// `restore(id:)` removes the deleted date from a trashed item.
     func test_restore() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
         let item = VaultItem.fixture()
         try await subject.save(item)
         try await subject.delete(id: item.id)
@@ -143,7 +132,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
     /// `deletePermanently(id:)` removes the item from the store entirely.
     func test_deletePermanently() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
         let item = VaultItem.fixture()
         try await subject.save(item)
 
@@ -153,7 +142,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         XCTAssertTrue(items.isEmpty)
     }
 
-    /// `isBiometricUnlockAvailable` requires the vault to be created and biometrics to be
+    /// `isBiometricUnlockAvailable` requires the user to be signed in and biometrics to be
     /// available on the device.
     func test_isBiometricUnlockAvailable() async {
         XCTAssertFalse(subject.isBiometricUnlockAvailable)
@@ -161,12 +150,12 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         userKeyStore.isBiometricUnlockAvailable = true
         XCTAssertFalse(subject.isBiometricUnlockAvailable)
 
-        try? await subject.createVault(email: "user@example.com", password: "password123")
+        try? await Self.signIn(subject: subject, apiClient: apiClient)
         XCTAssertTrue(subject.isBiometricUnlockAvailable)
     }
 
-    /// `enableBiometricUnlock(password:)` throws `vaultLocked` when the vault hasn't been created.
-    func test_enableBiometricUnlock_requiresVault() async {
+    /// `enableBiometricUnlock(password:)` throws `vaultLocked` when the user isn't signed in.
+    func test_enableBiometricUnlock_notSignedIn() async {
         await assertAsyncThrows(error: VaultServiceError.vaultLocked) {
             try await self.subject.enableBiometricUnlock(password: "password123")
         }
@@ -175,7 +164,8 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
     /// `enableBiometricUnlock(password:)` throws when the password doesn't match and reports the
     /// store as unchanged.
     func test_enableBiometricUnlock_incorrectPassword() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
+        await subject.lock()
 
         await assertAsyncThrows(error: VaultServiceError.incorrectPassword) {
             try await self.subject.enableBiometricUnlock(password: "wrong-password")
@@ -183,19 +173,21 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         XCTAssertFalse(subject.isBiometricUnlockEnabled)
     }
 
-    /// `enableBiometricUnlock(password:)` enables biometric unlock with a matching password.
+    /// `enableBiometricUnlock(password:)` stores the account's decrypted user key in the
+    /// biometric-protected store.
     func test_enableBiometricUnlock_success() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
 
         try await subject.enableBiometricUnlock(password: "password123")
 
         XCTAssertTrue(subject.isBiometricUnlockEnabled)
-        XCTAssertEqual(userKeyStore.enableBiometricUnlockPasswords, ["password123"])
+        XCTAssertEqual(userKeyStore.storedBiometricKeys.count, 1)
+        XCTAssertFalse(userKeyStore.storedBiometricKeys[0].isEmpty)
     }
 
     /// `disableBiometricUnlock()` removes the biometric-protected user key.
     func test_disableBiometricUnlock() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
         try await subject.enableBiometricUnlock(password: "password123")
 
         try subject.disableBiometricUnlock()
@@ -205,7 +197,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
     /// `unlockWithBiometrics()` unlocks the vault with the biometric-protected user key.
     func test_unlockWithBiometrics() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
         try await subject.enableBiometricUnlock(password: "password123")
         await subject.lock()
 
@@ -216,9 +208,29 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         XCTAssertTrue(items.isEmpty)
     }
 
+    /// `unlockWithBiometrics()` throws `vaultLocked` when the user isn't signed in.
+    func test_unlockWithBiometrics_notSignedIn() async {
+        await assertAsyncThrows(error: VaultServiceError.vaultLocked) {
+            try await self.subject.unlockWithBiometrics()
+        }
+    }
+
+    /// `signOut()` removes the biometric-protected user key along with the session and cached
+    /// ciphers.
+    func test_signOut_clearsBiometricKey() async throws {
+        try await Self.signIn(subject: subject, apiClient: apiClient)
+        try await subject.enableBiometricUnlock(password: "password123")
+        XCTAssertTrue(subject.isBiometricUnlockEnabled)
+
+        try await subject.signOut()
+
+        XCTAssertFalse(subject.isBiometricUnlockEnabled)
+        XCTAssertEqual(userKeyStore.removeAllCallCount, 1)
+    }
+
     /// `emptyTrash()` permanently removes all trashed items and keeps the rest.
     func test_emptyTrash() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
         let trashed = VaultItem.fixture(name: "Trashed Item")
         try await subject.save(trashed)
         try await subject.delete(id: trashed.id)
@@ -264,7 +276,6 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         XCTAssertEqual(sessionStore.savedSessions[0].email, email)
         XCTAssertTrue(subject.isSignedIn)
         XCTAssertEqual(subject.accountEmail, email)
-        XCTAssertEqual(subject.email, email)
         XCTAssertEqual(apiClient.syncCallCount, 1)
     }
 
@@ -414,8 +425,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
     /// `sync()` merges the server's ciphers into the stored ciphers, replacing ciphers with the
     /// same identifier and keeping local-only ciphers.
     func test_sync_mergesServerCiphers() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
-        sessionStore.session = .fixture()
+        try await Self.signIn(subject: subject, apiClient: apiClient)
         let localCipher = StoredCipher.fixture(name: "2.Local|AAA=")
         cipherStore.ciphers = [localCipher]
         let serverReplacement = CipherDetailsResponseModel.fixture(
@@ -435,7 +445,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
     /// `sync()` throws `vaultLocked` when the user isn't signed in.
     func test_sync_notSignedIn() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
+        try await Self.signIn(subject: subject, apiClient: apiClient)
 
         await assertAsyncThrows(error: VaultServiceError.vaultLocked) {
             try await self.subject.sync()
@@ -445,8 +455,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
     /// `sync()` throws `networkUnavailable` when the sync request fails with a network error.
     func test_sync_networkError() async throws {
-        try await subject.createVault(email: "user@example.com", password: "password123")
-        sessionStore.session = .fixture()
+        try await Self.signIn(subject: subject, apiClient: apiClient)
         apiClient.syncResult = .failure(URLError(.timedOut))
 
         await assertAsyncThrows(error: VaultServiceError.networkUnavailable) {

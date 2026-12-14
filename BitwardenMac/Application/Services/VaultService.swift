@@ -2,13 +2,6 @@ import Foundation
 
 /// A service which manages the vault, using the Bitwarden SDK for all cryptographic operations.
 protocol VaultService: AnyObject {
-    /// Whether the vault has been set up with a master password.
-    var isVaultCreated: Bool { get }
-
-    /// The email address associated with the vault, either from the signed-in account or from the
-    /// local vault.
-    var email: String { get }
-
     /// Whether the user is signed in to a Bitwarden account.
     var isSignedIn: Bool { get }
 
@@ -33,9 +26,6 @@ protocol VaultService: AnyObject {
 
     /// Syncs the signed-in account's vault data with the server.
     func sync() async throws
-
-    /// Creates the local vault with the provided email and master password.
-    func createVault(email: String, password: String) async throws
 
     /// Unlocks the vault with the provided master password.
     func unlock(password: String) async throws
