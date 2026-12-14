@@ -22,6 +22,12 @@ class StoredCipherTests: BitwardenMacTestCase {
     /// A decoded cipher preserves its type raw value and deleted date.
     func test_codable_preservesFields() throws {
         var cipher = StoredCipher.fixture(name: "2.Name|AAA=", type: 3)
+        cipher.login = StoredLogin(
+            username: "2.Username|AAA=",
+            password: "2.Password|AAA=",
+            totp: nil,
+            uris: ["2.Uri|AAA="],
+        )
         cipher.deletedDate = Date(timeIntervalSince1970: 1_700_000_000)
 
         let encoder = JSONEncoder()

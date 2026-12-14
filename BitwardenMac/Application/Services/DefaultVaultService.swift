@@ -10,6 +10,10 @@ final class DefaultVaultService: VaultService {
     /// logs a warning and continues when this placeholder cannot be unwrapped.
     private static let placeholderPrivateKey = "2.AAAAAAAAAAAAAAAAAAAAAA==|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
+    /// The identifier of the app's single local account, which the SDK requires in order to
+    /// initialize and persist per-user cryptographic state.
+    private static let localUserId = "00000000-0000-0000-0000-000000000001"
+
     /// The store which keeps the vault's secrets in the keychain.
     private let userKeyStore: UserKeyStore
 
@@ -220,7 +224,7 @@ final class DefaultVaultService: VaultService {
         let client = makeClient()
         do {
             try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
-                userId: nil,
+                userId: Self.localUserId,
                 kdfParams: token.sdkKdf,
                 email: email,
                 accountCryptographicState: .v1(privateKey: privateKey),
@@ -320,7 +324,7 @@ final class DefaultVaultService: VaultService {
     private func initializeCrypto(userKey: String) async throws {
         let client = makeClient()
         try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
-            userId: nil,
+            userId: Self.localUserId,
             kdfParams: .pbkdf2(iterations: 600_000),
             email: email,
             accountCryptographicState: .v1(privateKey: Self.placeholderPrivateKey),
@@ -341,7 +345,7 @@ final class DefaultVaultService: VaultService {
         let client = makeClient()
         do {
             try await client.crypto().initializeUserCrypto(req: InitUserCryptoRequest(
-                userId: nil,
+                userId: Self.localUserId,
                 kdfParams: session.sdkKdf,
                 email: session.email,
                 accountCryptographicState: .v1(privateKey: session.privateKey),

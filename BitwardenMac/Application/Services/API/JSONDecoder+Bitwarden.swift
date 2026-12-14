@@ -1,6 +1,18 @@
 import Foundation
 
 /// Extensions for `JSONDecoder`, mirroring the shared helpers in BitwardenKit.
+extension JSONEncoder {
+    // MARK: Static Properties
+
+    /// The default `JSONEncoder` used to encode JSON payloads throughout the app, which encodes
+    /// dates as ISO 8601 strings to match `JSONDecoder.defaultDecoder`.
+    static let defaultEncoder: JSONEncoder = {
+        let jsonEncoder = JSONEncoder()
+        jsonEncoder.dateEncodingStrategy = .iso8601
+        return jsonEncoder
+    }()
+}
+
 extension JSONDecoder {
     // MARK: Static Properties
 

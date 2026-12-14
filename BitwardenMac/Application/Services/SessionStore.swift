@@ -91,7 +91,7 @@ final class DefaultSessionStore: SessionStore {
     }
 
     func save(_ session: Session) throws {
-        try writeData(try JSONEncoder().encode(session))
+        try writeData(try JSONEncoder.defaultEncoder.encode(session))
     }
 
     func clear() throws {

@@ -67,7 +67,7 @@ class AutoLockServiceTests: BitwardenMacTestCase {
         subject.timeout = .fiveMinutes
         subject.recordActivity(now: now)
 
-        XCTAssertFalse(subject.shouldLock(at: now.addingTimeInterval(10 * 60)))
+        XCTAssertTrue(subject.shouldLock(at: now.addingTimeInterval(10 * 60)))
 
         let later = now.addingTimeInterval(10 * 60)
         subject.recordActivity(now: later)
