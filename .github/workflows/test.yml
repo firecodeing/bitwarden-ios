@@ -351,3 +351,34 @@ jobs:
             -maximum-test-execution-time-allowance 10 \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
             -quiet
+
+      - name: Collect launch diagnostics
+        if: failure()
+        run: |
+          APP="build/DerivedData/Build/Products/Debug/BitwardenMac.app"
+          echo "=== App bundle Contents ==="
+          ls -la "$APP/Contents" 2>/dev/null || true
+          echo "=== Embedded Frameworks ==="
+          ls -la "$APP/Contents/Frameworks" 2>/dev/null || echo "NO Frameworks directory"
+          echo "=== otool -L main binary ==="
+          otool -L "$APP/Contents/MacOS/BitwardenMac" 2>&1 || true
+          echo "=== codesign info ==="
+          codesign -dv --entitlements :- "$APP" 2>&1 || true
+          echo "=== Direct app run (10s timeout) ==="
+          "$APP/Contents/MacOS/BitwardenMac" > /tmp/app-run.log 2>&1 &
+          APP_PID=$!
+          sleep 10
+          if kill -0 "$APP_PID" 2>/dev/null; then
+            echo "App still running after 10s (no launch crash)"
+            kill "$APP_PID" 2>/dev/null || true
+          else
+            wait "$APP_PID"; echo "App exited with code $?"
+          fi
+          echo "=== App stdout/stderr ==="
+          cat /tmp/app-run.log 2>/dev/null || true
+          echo "=== Recent crash reports ==="
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/BitwardenMac*.ips 2>/dev/null | head -3); do
+            echo "----- $f -----"
+            head -c 4000 "$f"
+            echo
+          done
