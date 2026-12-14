@@ -110,6 +110,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         let items = try await subject.items()
 
         XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items[0].id, item.id)
         XCTAssertEqual(items[0].name, "My Item")
         XCTAssertEqual(items[0].login?.username, "user@example.com")
         XCTAssertEqual(items[0].login?.password, "hunter2")
@@ -279,6 +280,11 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
             environmentStateService: environmentStateService,
         )
         let serverURL = URL(string: "https://vault.example.com")!
+        apiClient.preLoginResult = .success(.fixture(kdfIterations: 6_000))
+        apiClient.loginResult = .success(.fixture(
+            key: await Self.makeEncryptedUserKey(email: "user@example.com", password: "password123"),
+            kdfIterations: 6_000,
+        ))
 
         try await subject.signIn(email: "user@example.com", password: "password123", serverURL: serverURL)
 

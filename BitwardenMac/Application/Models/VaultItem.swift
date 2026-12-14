@@ -50,8 +50,11 @@ struct VaultItem: Identifiable, Equatable {
     }
 
     /// Creates a new empty vault item of the provided category.
+    ///
+    /// The identifier is normalized to lowercase to match the casing the SDK uses when it
+    /// round-trips UUIDs across the FFI boundary.
     init(category: VaultItemCategory) {
-        id = UUID().uuidString
+        id = UUID().uuidString.lowercased()
         name = ""
         self.category = category
         notes = nil
