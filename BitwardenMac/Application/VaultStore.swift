@@ -80,11 +80,6 @@ final class VaultStore: ObservableObject {
         return counts
     }
 
-    /// Whether a vault exists and can be unlocked.
-    var isVaultCreated: Bool {
-        service.isVaultCreated
-    }
-
     /// Whether the user is signed in to a Bitwarden account.
     var isSignedIn: Bool {
         service.isSignedIn
@@ -118,23 +113,6 @@ final class VaultStore: ObservableObject {
         self.clipboard = clipboard ?? DefaultClipboard(settings: settings)
         self.autoLock = autoLock ?? AutoLockService()
         self.autoLock.onLock = { [weak self] in self?.lock() }
-        state = service.isVaultCreated ? .locked : .settingUp
-    }
-
-    /// Creates a new vault with the provided email and master password.
-    func createVault(email: String, password: String, confirmPassword: String) async {
-        guard !password.isEmpty else {
-            alertError = .emptyPassword
-            return
-        }
-        guard password == confirmPassword else {
-            alertError = .passwordMismatch
-            return
-        }
-        if await perform({ try await service.createVault(email: email, password: password) }) {
-            state = .unlocked
-            startAutoLock()
-        }
     }
 
     /// Unlocks the vault with the provided master password.
@@ -195,7 +173,7 @@ final class VaultStore: ObservableObject {
             return
         }
         autoLock.stop()
-        state = service.isVaultCreated ? .locked : .settingUp
+        state = .locked
         do {
             try await refreshItems()
         } catch {
