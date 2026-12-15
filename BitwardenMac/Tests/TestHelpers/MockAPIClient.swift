@@ -17,6 +17,15 @@ final class MockAPIClient: APIClient {
     /// The result returned by `sync()`.
     var syncResult: Result<SyncResponseModel, Error> = .success(.fixture())
 
+    /// The results returned by `createFolder(_:)`, in order.
+    var createFolderResults: [Result<FolderResponseModel, Error>] = []
+
+    /// The results returned by `updateFolder(id:folder:)`, in order.
+    var updateFolderResults: [Result<FolderResponseModel, Error>] = []
+
+    /// The result returned by `deleteFolder(id:)`, if set.
+    var deleteFolderResult: Result<Void, Error> = .success(())
+
     /// The emails passed to `preLogin(email:)`.
     private(set) var preLoginEmails: [String] = []
 
@@ -25,6 +34,15 @@ final class MockAPIClient: APIClient {
 
     /// The number of times `sync()` was called.
     private(set) var syncCallCount = 0
+
+    /// The request models passed to `createFolder(_:)`.
+    private(set) var createFolderCalls: [FolderRequestModel] = []
+
+    /// The arguments passed to `updateFolder(id:folder:)`.
+    private(set) var updateFolderCalls: [(id: String, folder: FolderRequestModel)] = []
+
+    /// The identifiers passed to `deleteFolder(id:)`.
+    private(set) var deleteFolderIds: [String] = []
 
     // MARK: APIClient
 
@@ -41,6 +59,27 @@ final class MockAPIClient: APIClient {
     func sync() async throws -> SyncResponseModel {
         syncCallCount += 1
         return try syncResult.get()
+    }
+
+    func createFolder(_ folder: FolderRequestModel) async throws -> FolderResponseModel {
+        createFolderCalls.append(folder)
+        guard !createFolderResults.isEmpty else {
+            return FolderResponseModel.fixture(name: folder.name)
+        }
+        return try createFolderResults.removeFirst().get()
+    }
+
+    func updateFolder(id: String, folder: FolderRequestModel) async throws -> FolderResponseModel {
+        updateFolderCalls.append((id, folder))
+        guard !updateFolderResults.isEmpty else {
+            return FolderResponseModel.fixture(id: id, name: folder.name)
+        }
+        return try updateFolderResults.removeFirst().get()
+    }
+
+    func deleteFolder(id: String) async throws {
+        deleteFolderIds.append(id)
+        return try deleteFolderResult.get()
     }
 }
 

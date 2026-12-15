@@ -5,6 +5,7 @@ extension VaultItem {
     /// Creates a vault item from a decrypted `CipherView` produced by the SDK.
     init(cipherView: CipherView) {
         id = (cipherView.id ?? UUID().uuidString).lowercased()
+        folderId = cipherView.folderId
         name = cipherView.name
         category = VaultItemCategory(cipherTypeRawValue: cipherView.type.rawValue) ?? .login
         notes = cipherView.notes
@@ -57,7 +58,7 @@ extension VaultItem {
         CipherView(
             id: id,
             organizationId: nil,
-            folderId: nil,
+            folderId: folderId,
             collectionIds: [],
             key: nil,
             name: name,

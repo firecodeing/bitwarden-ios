@@ -11,7 +11,7 @@ struct MainView: View {
                 .navigationTitle(String(localized: "Bitwarden", comment: "Title of the app's main window."))
         } content: {
             ItemListView(store: store)
-                .navigationTitle(store.selectedSidebarCategory.localizedTitle)
+                .navigationTitle(store.selectedTitle)
                 .searchable(
                     text: $store.searchText,
                     placement: .toolbar,
@@ -63,6 +63,9 @@ struct MainView: View {
         }
         .sheet(isPresented: $store.isShowingShortcutsSheet) {
             KeyboardShortcutsView()
+        }
+        .sheet(item: $store.folderForm) { form in
+            FolderFormSheet(store: store, form: form)
         }
         .alert(
             String(localized: "An Error Occurred", comment: "Title for the vault error alert."),

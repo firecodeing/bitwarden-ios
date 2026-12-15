@@ -20,6 +20,9 @@ final class DefaultVaultService: VaultService {
     /// The store which persists SDK-encrypted ciphers.
     private let cipherStore: CipherStore
 
+    /// The store which persists SDK-encrypted folders.
+    private let folderStore: FolderStore
+
     /// The client used to make Bitwarden API and identity requests.
     private var apiClient: APIClient
 
@@ -59,6 +62,7 @@ final class DefaultVaultService: VaultService {
     ///   - userKeyStore: The store which manages the biometric-protected user key in the
     ///     keychain.
     ///   - cipherStore: The store which persists SDK-encrypted ciphers.
+    ///   - folderStore: The store which persists SDK-encrypted folders.
     ///   - apiClient: The client used to make Bitwarden API and identity requests.
     ///   - sessionStore: The store which persists the signed-in account's session.
     ///   - environmentStateService: The service which persists the environment URLs.
@@ -66,6 +70,7 @@ final class DefaultVaultService: VaultService {
     init(
         userKeyStore: UserKeyStore = DefaultUserKeyStore(),
         cipherStore: CipherStore = DefaultCipherStore(),
+        folderStore: FolderStore = DefaultFolderStore(),
         apiClient: APIClient? = nil,
         sessionStore: SessionStore = DefaultSessionStore(),
         environmentStateService: DefaultEnvironmentStateService = DefaultEnvironmentStateService(),
@@ -73,6 +78,7 @@ final class DefaultVaultService: VaultService {
     ) {
         self.userKeyStore = userKeyStore
         self.cipherStore = cipherStore
+        self.folderStore = folderStore
         self.sessionStore = sessionStore
         self.environmentStateService = environmentStateService
         self.environmentService = DefaultEnvironmentService(
@@ -251,6 +257,7 @@ final class DefaultVaultService: VaultService {
         try sessionStore.clear()
         try userKeyStore.removeAll()
         try cipherStore.write([])
+        try folderStore.write([])
     }
 
     func sync() async throws {
@@ -265,6 +272,91 @@ final class DefaultVaultService: VaultService {
         let serverCiphers = response.ciphers.map(StoredCipher.init(responseModel:))
         let merged = Self.merging(server: serverCiphers, into: try cipherStore.read())
         try cipherStore.write(merged)
+
+        // Server folders replace stored folders with the same id; local-only folders are kept
+        // until folder changes are pushed to the server.
+        let serverFolders = response.folders.map(StoredFolder.init(responseModel:))
+        let mergedFolders = Self.merging(folders: serverFolders, into: try folderStore.read())
+        try folderStore.write(mergedFolders)
+    }
+
+    func folders() async throws -> [VaultFolder] {
+        let client = try requireClient()
+        return try folderStore.read().map { stored in
+            let view = try client.vault().folders().decrypt(folder: Folder(
+                id: Self.sdkFolderId(stored.id),
+                name: stored.name ?? "",
+                revisionDate: stored.revisionDate,
+            ))
+            return VaultFolder(
+                id: stored.id ?? UUID().uuidString,
+                name: view.name,
+                revisionDate: stored.revisionDate,
+            )
+        }
+    }
+
+    @discardableResult
+    func createFolder(named name: String) async throws -> String {
+        let client = try requireClient()
+        let folder = try client.vault().folders().encrypt(folder: FolderView(id: nil, name: name, revisionDate: Date()))
+        var stored: StoredFolder
+        if isSignedIn {
+            let response = try await performAPI {
+                try await self.apiClient.createFolder(FolderRequestModel(name: folder.name))
+            }
+            stored = StoredFolder(responseModel: response)
+        } else {
+            stored = StoredFolder(id: UUID().uuidString, name: folder.name, revisionDate: folder.revisionDate)
+        }
+        try upsertFolder(stored)
+        guard let id = stored.id else { throw VaultServiceError.serverError(String(
+            localized: "The folder response did not include an identifier.",
+            comment: "Message for a folder response missing its identifier.",
+        )) }
+        return id
+    }
+
+    func renameFolder(id: String, to name: String) async throws {
+        let client = try requireClient()
+        guard let stored = try folderStore.read().first(where: { $0.id == id }) else { return }
+        let folder = try client.vault().folders().encrypt(folder: FolderView(
+            id: Self.sdkFolderId(id),
+            name: name,
+            revisionDate: stored.revisionDate,
+        ))
+        var updated: StoredFolder
+        if isSignedIn {
+            let response = try await performAPI {
+                try await self.apiClient.updateFolder(id: id, folder: FolderRequestModel(name: folder.name))
+            }
+            updated = StoredFolder(responseModel: response)
+        } else {
+            updated = StoredFolder(id: id, name: folder.name, revisionDate: Date())
+        }
+        try upsertFolder(updated)
+    }
+
+    func deleteFolder(id: String) async throws {
+        try requireClient()
+        if isSignedIn {
+            try await performAPI {
+                try await self.apiClient.deleteFolder(id: id)
+            }
+        }
+        try folderStore.write(try folderStore.read().filter { $0.id != id })
+
+        // Moving items out of the deleted folder mirrors the server, which clears the folder
+        // assignment of any cipher contained in a deleted folder.
+        var ciphers = try cipherStore.read()
+        var changed = false
+        for index in ciphers.indices where ciphers[index].folderId == id {
+            ciphers[index].folderId = nil
+            changed = true
+        }
+        if changed {
+            try cipherStore.write(ciphers)
+        }
     }
 
     /// Merges the server's ciphers into the stored ciphers, replacing any stored cipher with the
@@ -283,6 +375,27 @@ final class DefaultVaultService: VaultService {
                 merged[index] = serverCipher
             } else {
                 merged.append(serverCipher)
+            }
+        }
+        return merged
+    }
+
+    /// Merges the server's folders into the stored folders, replacing any stored folder with the
+    /// same identifier.
+    ///
+    /// - Parameters:
+    ///   - folders: The folders from the server's sync response.
+    ///   - stored: The locally stored folders.
+    /// - Returns: The merged list of folders.
+    ///
+    static func merging(folders: [StoredFolder], into stored: [StoredFolder]) -> [StoredFolder] {
+        var merged = stored
+        for serverFolder in folders {
+            guard let id = serverFolder.id else { continue }
+            if let index = merged.firstIndex(where: { $0.id == id }) {
+                merged[index] = serverFolder
+            } else {
+                merged.append(serverFolder)
             }
         }
         return merged
@@ -405,6 +518,24 @@ final class DefaultVaultService: VaultService {
             ciphers.append(cipher)
         }
         try cipherStore.write(ciphers)
+    }
+
+    /// Converts a folder identifier to the SDK's UUID-based identifier type, or `nil` when the
+    /// identifier is not a UUID, such as for locally generated folders. The SDK requires only
+    /// the name for folder encryption and decryption.
+    private static func sdkFolderId(_ id: String?) -> FolderId? {
+        id.flatMap(UUID.init(uuidString:)).map(\.uuidString)
+    }
+
+    /// Inserts the provided folder into the store, replacing any existing folder with the same id.
+    private func upsertFolder(_ folder: StoredFolder) throws {
+        var folders = try folderStore.read()
+        if let id = folder.id, let index = folders.firstIndex(where: { $0.id == id }) {
+            folders[index] = folder
+        } else {
+            folders.append(folder)
+        }
+        try folderStore.write(folders)
     }
 
     /// Applies the provided mutation to the stored cipher with the given id and persists the

@@ -5,6 +5,9 @@ struct VaultItem: Identifiable, Equatable {
     /// The identifier of the item.
     var id: String
 
+    /// The identifier of the folder containing the item, if any.
+    var folderId: String?
+
     /// The name of the item.
     var name: String
 
@@ -55,6 +58,7 @@ struct VaultItem: Identifiable, Equatable {
     /// round-trips UUIDs across the FFI boundary.
     init(category: VaultItemCategory) {
         id = UUID().uuidString.lowercased()
+        folderId = nil
         name = ""
         self.category = category
         notes = nil

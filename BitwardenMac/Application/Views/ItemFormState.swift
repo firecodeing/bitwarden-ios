@@ -6,6 +6,9 @@ struct ItemFormState {
     /// The name of the item.
     var name = ""
 
+    /// The identifier of the folder containing the item, if any.
+    var folderId: String?
+
     /// The notes of the item.
     var notes = ""
 
@@ -38,6 +41,7 @@ struct ItemFormState {
     /// - Parameter item: The item to edit.
     init(item: VaultItem) {
         name = item.name
+        folderId = item.folderId
         notes = item.notes ?? ""
         favorite = item.favorite
         login = item.login ?? LoginDetails(uris: [])
@@ -56,6 +60,7 @@ struct ItemFormState {
             item.id = id
         }
         item.name = name
+        item.folderId = folderId
         item.notes = notes.isEmpty ? nil : notes
         item.favorite = favorite
         // login.uris = login.uris.filter { !$0.isEmpty }
