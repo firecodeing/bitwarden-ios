@@ -284,7 +284,7 @@ final class DefaultVaultService: VaultService {
         let client = try requireClient()
         return try folderStore.read().map { stored in
             let view = try client.vault().folders().decrypt(folder: Folder(
-                id: stored.id,
+                id: Self.sdkFolderId(stored.id),
                 name: stored.name ?? "",
                 revisionDate: stored.revisionDate,
             ))
@@ -321,7 +321,7 @@ final class DefaultVaultService: VaultService {
         let client = try requireClient()
         guard let stored = try folderStore.read().first(where: { $0.id == id }) else { return }
         let folder = try client.vault().folders().encrypt(folder: FolderView(
-            id: id,
+            id: Self.sdkFolderId(id),
             name: name,
             revisionDate: stored.revisionDate,
         ))
@@ -518,6 +518,13 @@ final class DefaultVaultService: VaultService {
             ciphers.append(cipher)
         }
         try cipherStore.write(ciphers)
+    }
+
+    /// Converts a folder identifier to the SDK's UUID-based identifier type, or `nil` when the
+    /// identifier is not a UUID, such as for locally generated folders. The SDK requires only
+    /// the name for folder encryption and decryption.
+    private static func sdkFolderId(_ id: String?) -> FolderId? {
+        id.flatMap(UUID.init(uuidString:)).map(\.uuidString)
     }
 
     /// Inserts the provided folder into the store, replacing any existing folder with the same id.
