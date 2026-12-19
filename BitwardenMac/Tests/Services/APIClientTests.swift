@@ -152,7 +152,7 @@ class APIClientTests: BitwardenMacTestCase {
             "email": "user@example.com",
             "premium": false,
             "securityStamp": "stamp",
-            "userId": "userId"
+            "id": "userId"
           }
         }
         """))
@@ -169,6 +169,21 @@ class APIClientTests: BitwardenMacTestCase {
         XCTAssertEqual(request.method, .get)
         XCTAssertTrue(request.url.absoluteString.hasSuffix("/sync"))
         XCTAssertEqual(request.headers["Authorization"], "Bearer accessToken")
+    }
+
+    /// `sync()` decodes a profile that only includes the identifier and premium status, as
+    /// returned by servers that omit the email, security stamp, and a `userId` field.
+    func test_sync_profileWithMinimalFields() async throws {
+        sessionStore.session = .fixture()
+        client.sendResult = .success(MockHTTPClient.response(json: """
+        {"ciphers": [], "folders": [], "profile": {"id": "user-id", "premium": false}}
+        """))
+
+        let response = try await subject.sync()
+
+        XCTAssertEqual(response.profile?.id, "user-id")
+        XCTAssertNil(response.profile?.email)
+        XCTAssertNil(response.profile?.securityStamp)
     }
 
     /// `sync()` throws a `ServerError` when the server responds with an error model.

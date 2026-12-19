@@ -158,6 +158,8 @@ private func describeDecodingError(_ error: DecodingError) -> String {
     let context = switch error {
     case let .dataCorrupted(ctx), let .keyNotFound(_, ctx), let .typeMismatch(_, ctx), let .valueNotFound(_, ctx):
         ctx
+    default:
+        DecodingError.Context(codingPath: [], debugDescription: String(describing: error))
     }
     let path = context.codingPath.map(\.stringValue).joined(separator: ".")
     let location = path.isEmpty ? "" : " at \(path)"
