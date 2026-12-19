@@ -1,0 +1,141 @@
+import XCTest
+
+@testable import BitwardenMac
+
+// MARK: - DefaultVaultServiceSyncTests
+
+class DefaultVaultServiceSyncTests: BitwardenMacTestCase {
+    // MARK: Properties
+
+    var apiClient: MockAPIClient!
+    var cipherStore: MockCipherStore!
+    var folderStore: MockFolderStore!
+    var sessionStore: MockSessionStore!
+    var subject: DefaultVaultService!
+    var userKeyStore: MockUserKeyStore!
+
+    // MARK: Setup & Teardown
+
+    override func setUp() {
+        super.setUp()
+
+        apiClient = MockAPIClient()
+        cipherStore = MockCipherStore()
+        folderStore = MockFolderStore()
+        sessionStore = MockSessionStore()
+        userKeyStore = MockUserKeyStore()
+        subject = DefaultVaultService(
+            userKeyStore: userKeyStore,
+            cipherStore: cipherStore,
+            folderStore: folderStore,
+            apiClient: apiClient,
+            sessionStore: sessionStore,
+        )
+    }
+
+    override func tearDown() {
+        apiClient = nil
+        cipherStore = nil
+        folderStore = nil
+        sessionStore = nil
+        subject = nil
+        userKeyStore = nil
+        super.tearDown()
+    }
+
+    // MARK: Tests
+
+    /// `sync()` merges the server's ciphers into the stored ciphers, replacing ciphers with the
+    /// same identifier and keeping local-only ciphers.
+    func test_sync_mergesServerCiphers() async throws {
+        try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
+        let localCipher = StoredCipher.fixture(name: "2.Local|AAA=")
+        cipherStore.ciphers = [localCipher]
+        let serverReplacement = CipherDetailsResponseModel.fixture(
+            id: localCipher.id ?? "",
+            name: "2.Replacement|AAA=",
+        )
+        let serverNew = CipherDetailsResponseModel.fixture(id: "server-new", name: "2.New|AAA=")
+        apiClient.syncResult = .success(.fixture(ciphers: [serverReplacement, serverNew]))
+
+        try await subject.sync()
+
+        let merged = try XCTUnwrap(cipherStore.writtenCiphers.last)
+        XCTAssertEqual(merged.map(\.id), [localCipher.id, serverNew.id])
+        XCTAssertEqual(merged[0].name, serverReplacement.name)
+        XCTAssertEqual(merged[1].name, serverNew.name)
+    }
+
+    /// `sync()` throws `vaultLocked` when the user isn't signed in.
+    func test_sync_notSignedIn() async throws {
+        await assertAsyncThrows(error: VaultServiceError.vaultLocked) {
+            try await self.subject.sync()
+        }
+        XCTAssertEqual(apiClient.syncCallCount, 0)
+    }
+
+    /// `sync()` throws `networkUnavailable` when the sync request fails with a network error.
+    func test_sync_networkError() async throws {
+        try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
+        apiClient.syncResult = .failure(URLError(.timedOut))
+
+        await assertAsyncThrows(error: VaultServiceError.networkUnavailable) {
+            try await self.subject.sync()
+        }
+    }
+
+    /// `merging(server:into:)` replaces stored ciphers with the same identifier, appends new
+    /// ciphers, and skips server ciphers without an identifier.
+    func test_merging() {
+        let local1 = StoredCipher.fixture(name: "2.Local1|AAA=")
+        var local2 = StoredCipher.fixture(name: "2.Local2|AAA=")
+        local2.id = "2"
+        var serverReplacement = StoredCipher.fixture(name: "2.Replacement|AAA=")
+        serverReplacement.id = local1.id
+        var serverNoId = StoredCipher.fixture(name: "2.NoId|AAA=")
+        serverNoId.id = nil
+
+        let merged = DefaultVaultService.merging(
+            server: [serverReplacement, serverNoId],
+            into: [local1, local2],
+        )
+
+        XCTAssertEqual(merged.map(\.id), [local1.id, "2"])
+        XCTAssertEqual(merged[0].name, "2.Replacement|AAA=")
+    }
+
+    /// `sync()` merges the server's folders into the stored folders, replacing folders with the
+    /// same identifier and keeping local-only folders.
+    func test_sync_mergesServerFolders() async throws {
+        try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
+        let localFolder = StoredFolder.fixture(id: "folder-local")
+        folderStore.folders = [localFolder]
+        apiClient.syncResult = .success(.fixture(folders: [
+            .fixture(id: "folder-local", name: "2.Replacement|AAA="),
+            .fixture(id: "folder-new", name: "2.New|AAA="),
+        ]))
+
+        try await subject.sync()
+
+        let merged = try XCTUnwrap(folderStore.writtenFolders.last)
+        XCTAssertEqual(merged.map(\.id), ["folder-local", "folder-new"])
+        XCTAssertEqual(merged[0].name, "2.Replacement|AAA=")
+    }
+
+    /// `merging(folders:into:)` replaces stored folders with the same identifier, appends new
+    /// folders, and skips server folders without an identifier.
+    func test_mergingFolders() {
+        let local1 = StoredFolder.fixture(id: "1")
+        let local2 = StoredFolder.fixture(id: "2")
+        let serverReplacement = StoredFolder.fixture(id: "1", name: "2.Replacement|AAA=")
+        let serverNoId = StoredFolder.fixture(id: nil)
+
+        let merged = DefaultVaultService.merging(
+            folders: [serverReplacement, serverNoId],
+            into: [local1, local2],
+        )
+
+        XCTAssertEqual(merged.map(\.id), ["1", "2"])
+        XCTAssertEqual(merged[0].name, "2.Replacement|AAA=")
+    }
+}

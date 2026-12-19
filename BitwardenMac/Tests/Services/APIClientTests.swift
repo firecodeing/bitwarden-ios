@@ -37,7 +37,8 @@ class APIClientTests: BitwardenMacTestCase {
 
     // MARK: Tests
 
-    /// `preLogin(email:)` sends a POST to `/accounts/prelogin` and decodes the KDF configuration.
+    /// `preLogin(email:)` sends a POST to `/accounts/prelogin` on the identity service and decodes
+    /// the KDF configuration.
     func test_preLogin_success() async throws {
         client.sendResult = .success(MockHTTPClient.response(json: """
         {"kdf":1,"kdfIterations":3,"kdfMemory":64,"kdfParallelism":4}
@@ -52,6 +53,7 @@ class APIClientTests: BitwardenMacTestCase {
 
         let request = try XCTUnwrap(client.requests.last)
         XCTAssertEqual(request.method, .post)
+        XCTAssertEqual(request.url.host, "identity.example.com")
         XCTAssertTrue(request.url.absoluteString.hasSuffix("/accounts/prelogin"))
     }
 

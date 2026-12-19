@@ -111,10 +111,25 @@ final class DefaultAPIClient: APIClient {
         deviceIdentifier = DefaultAPIClient.getOrCreateDeviceIdentifier(userDefaults: userDefaults)
     }
 
+    // MARK: Type Methods
+
+    /// Returns the device identifier, creating and persisting one if necessary. This mirrors the
+    /// iOS app's `AppIDService.getOrCreateAppID()`.
+    private static func getOrCreateDeviceIdentifier(userDefaults: UserDefaults) -> String {
+        if let identifier = userDefaults.string(forKey: "deviceIdentifier") {
+            return identifier
+        }
+        let identifier = UUID().uuidString
+        userDefaults.set(identifier, forKey: "deviceIdentifier")
+        return identifier
+    }
+
     // MARK: APIClient
 
+    /// Sends the pre-login request to the identity service, matching the iOS app's
+    /// `AccountAPIService.preLogin` and the Bitwarden server's identity routes.
     func preLogin(email: String) async throws -> PreLoginResponseModel {
-        try await apiUnauthenticatedService.send(
+        try await identityService.send(
             PreLoginRequest(requestModel: PreLoginRequestModel(email: email)),
         )
     }
@@ -147,19 +162,6 @@ final class DefaultAPIClient: APIClient {
 
     func deleteFolder(id: String) async throws {
         _ = try await apiService.send(DeleteFolderRequest(id: id))
-    }
-
-    // MARK: Private Methods
-
-    /// Returns the device identifier, creating and persisting one if necessary. This mirrors the
-    /// iOS app's `AppIDService.getOrCreateAppID()`.
-    private static func getOrCreateDeviceIdentifier(userDefaults: UserDefaults) -> String {
-        if let identifier = userDefaults.string(forKey: "deviceIdentifier") {
-            return identifier
-        }
-        let identifier = UUID().uuidString
-        userDefaults.set(identifier, forKey: "deviceIdentifier")
-        return identifier
     }
 }
 
