@@ -122,6 +122,17 @@ class DefaultVaultServiceSyncTests: BitwardenMacTestCase {
         XCTAssertEqual(merged[0].name, "2.Replacement|AAA=")
     }
 
+    /// `sync()` surfaces unexpected API errors as a descriptive `serverError` instead of letting
+    /// them become a generic failure in the UI.
+    func test_sync_unexpectedError() async throws {
+        try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
+        apiClient.syncResult = .failure(TestError())
+
+        await assertAsyncThrows(error: VaultServiceError.serverError("Unexpected sync response.")) {
+            try await self.subject.sync()
+        }
+    }
+
     /// `merging(folders:into:)` replaces stored folders with the same identifier, appends new
     /// folders, and skips server folders without an identifier.
     func test_mergingFolders() {
@@ -137,5 +148,12 @@ class DefaultVaultServiceSyncTests: BitwardenMacTestCase {
 
         XCTAssertEqual(merged.map(\.id), ["1", "2"])
         XCTAssertEqual(merged[0].name, "2.Replacement|AAA=")
+    }
+}
+
+/// A test error with a known localized description.
+private struct TestError: Error, LocalizedError {
+    var errorDescription: String? {
+        "Unexpected sync response."
     }
 }

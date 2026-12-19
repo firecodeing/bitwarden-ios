@@ -26,6 +26,11 @@ extension DefaultVaultService {
             ))
         } catch is URLError {
             throw VaultServiceError.networkUnavailable
+        } catch {
+            // Any other failure during an API operation — for example a response that cannot
+            // be decoded — is surfaced as a server error with its underlying message instead of
+            // falling through to a generic "vault is locked" alert in the UI.
+            throw VaultServiceError.serverError(error.localizedDescription)
         }
     }
 

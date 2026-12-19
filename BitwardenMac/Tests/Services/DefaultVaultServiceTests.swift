@@ -119,6 +119,23 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         XCTAssertEqual(items[0].login?.password, "hunter2")
     }
 
+    /// `items()` skips stored ciphers that cannot be decrypted with the current user key instead
+    /// of failing the entire vault.
+    func test_items_skipsUndecryptableCiphers() async throws {
+        try await Self.signIn(subject: subject, apiClient: apiClient)
+        let item = VaultItem.fixture(name: "Decryptable")
+        try await subject.save(item)
+        var broken = StoredCipher.fixture()
+        broken.id = "broken-cipher"
+        broken.name = "not-valid-ciphertext"
+        cipherStore.ciphers.append(broken)
+
+        let items = try await subject.items()
+
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items[0].name, "Decryptable")
+    }
+
     /// `delete(id:)` marks the item as deleted without removing it from the store.
     func test_delete_movesToTrash() async throws {
         try await Self.signIn(subject: subject, apiClient: apiClient)

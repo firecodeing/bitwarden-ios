@@ -1,5 +1,14 @@
 import BitwardenSdk
 import Foundation
+import OSLog
+
+/// The logger for non-fatal vault service conditions, such as ciphers that cannot be decrypted.
+/// These are expected conditions and must not go through `OSLogErrorReporter`, which asserts in
+/// debug builds.
+private let vaultServiceLogger = Logger(
+    subsystem: Bundle.main.bundleIdentifier ?? "BitwardenMac",
+    category: "VaultService",
+)
 
 extension DefaultVaultService {
     // MARK: Vault Items
@@ -18,8 +27,17 @@ extension DefaultVaultService {
         let client = try requireClient()
         var items: [VaultItem] = []
         for stored in try cipherStore.read() {
-            let cipherView = try await client.vault().ciphers().decrypt(cipher: stored.cipher)
-            items.append(VaultItem(cipherView: cipherView))
+            do {
+                let cipherView = try await client.vault().ciphers().decrypt(cipher: stored.cipher)
+                items.append(VaultItem(cipherView: cipherView))
+            } catch {
+                // Skip ciphers that cannot be decrypted with the current user key, such as
+                // organization ciphers whose keys are wrapped by the organization's key. Failing
+                // the entire vault for one undecryptable cipher makes it unusable.
+                vaultServiceLogger.error(
+                    "Skipping cipher \(stored.id ?? "unknown") that could not be decrypted: \(error)",
+                )
+            }
         }
         return items
     }

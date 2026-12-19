@@ -1,22 +1,37 @@
 import BitwardenSdk
 import Foundation
+import OSLog
+
+/// The logger for non-fatal vault service conditions, such as folders that cannot be decrypted.
+private let folderServiceLogger = Logger(
+    subsystem: Bundle.main.bundleIdentifier ?? "BitwardenMac",
+    category: "VaultService",
+)
 
 extension DefaultVaultService {
     // MARK: Folders
 
     func folders() async throws -> [VaultFolder] {
         let client = try requireClient()
-        return try folderStore.read().map { stored in
-            let view = try client.vault().folders().decrypt(folder: Folder(
-                id: Self.sdkFolderId(stored.id),
-                name: stored.name ?? "",
-                revisionDate: stored.revisionDate,
-            ))
-            return VaultFolder(
-                id: stored.id ?? UUID().uuidString,
-                name: view.name,
-                revisionDate: stored.revisionDate,
-            )
+        return try folderStore.read().compactMap { stored in
+            do {
+                let view = try client.vault().folders().decrypt(folder: Folder(
+                    id: Self.sdkFolderId(stored.id),
+                    name: stored.name ?? "",
+                    revisionDate: stored.revisionDate,
+                ))
+                return VaultFolder(
+                    id: stored.id ?? UUID().uuidString,
+                    name: view.name,
+                    revisionDate: stored.revisionDate,
+                )
+            } catch {
+                // Skip folders that cannot be decrypted instead of failing the entire list.
+                folderServiceLogger.error(
+                    "Skipping folder \(stored.id ?? "unknown") that could not be decrypted: \(error)",
+                )
+                return nil
+            }
         }
     }
 
