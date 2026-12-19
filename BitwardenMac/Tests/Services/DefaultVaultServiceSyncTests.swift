@@ -133,6 +133,30 @@ class DefaultVaultServiceSyncTests: BitwardenMacTestCase {
         }
     }
 
+    /// `sync()` describes decoding failures with the coding path of the missing field.
+    func test_sync_decodingError() async throws {
+        try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
+        do {
+            _ = try JSONDecoder().decode(SyncResponseModel.self, from: Data(#"{"ciphers":[]}"#.utf8))
+            XCTFail("Expected decoding to fail.")
+            return
+        } catch {
+            apiClient.syncResult = .failure(error)
+        }
+
+        do {
+            try await subject.sync()
+            XCTFail("Expected sync to throw.")
+        } catch let error as VaultServiceError {
+            guard case let .serverError(message) = error else {
+                return XCTFail("Expected serverError, got \(error).")
+            }
+            XCTAssertTrue(message.contains("folders"), "Message should name the missing field: \(message)")
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
     /// `merging(folders:into:)` replaces stored folders with the same identifier, appends new
     /// folders, and skips server folders without an identifier.
     func test_mergingFolders() {

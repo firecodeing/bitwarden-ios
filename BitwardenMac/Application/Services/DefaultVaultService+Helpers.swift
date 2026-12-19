@@ -24,6 +24,8 @@ extension DefaultVaultService {
                 localized: "The server returned an unexpected response (HTTP \(error.response.statusCode)).",
                 comment: "Message for an API response with an unrecognized error body.",
             ))
+        } catch let error as DecodingError {
+            throw VaultServiceError.serverError(describeDecodingError(error))
         } catch is URLError {
             throw VaultServiceError.networkUnavailable
         } catch {
@@ -148,4 +150,16 @@ private final class NoOpManagedTokens: ClientManagedTokens {
     func getAccessToken() async -> String? {
         nil
     }
+}
+
+/// Describes a decoding failure with the coding path and debug description so the failing field
+/// of a server response can be identified.
+private func describeDecodingError(_ error: DecodingError) -> String {
+    let context = switch error {
+    case let .dataCorrupted(ctx), let .keyNotFound(_, ctx), let .typeMismatch(_, ctx), let .valueNotFound(_, ctx):
+        ctx
+    }
+    let path = context.codingPath.map(\.stringValue).joined(separator: ".")
+    let location = path.isEmpty ? "" : " at \(path)"
+    return "The server response could not be decoded\(location): \(context.debugDescription)"
 }
