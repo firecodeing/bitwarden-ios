@@ -38,6 +38,10 @@ struct VaultItem: Identifiable, Equatable {
     /// The date the item was last revised.
     var revisionDate: Date
 
+    /// Whether the item could not be decrypted with the current user key. Such items are
+    /// placeholders mirroring the iOS app's behavior, carrying no decrypted content.
+    var decryptionFailed: Bool
+
     /// A subtitle summarizing the item for display in lists.
     var subtitle: String? {
         switch category {
@@ -93,5 +97,28 @@ struct VaultItem: Identifiable, Equatable {
         deletedDate = nil
         creationDate = Date()
         revisionDate = Date()
+        decryptionFailed = false
+    }
+
+    /// Creates a placeholder item for a stored cipher that could not be decrypted, mirroring the
+    /// iOS app's `CipherListView(cipherDecryptFailure:)`: the item keeps its identifier, category,
+    /// and dates, but has no decrypted content.
+    init(decryptionFailureOf stored: StoredCipher) {
+        id = stored.id ?? UUID().uuidString.lowercased()
+        folderId = stored.folderId
+        name = String(
+            localized: "Cannot Decrypt",
+            comment: "Name of a vault item placeholder that could not be decrypted.",
+        )
+        category = VaultItemCategory(cipherTypeRawValue: stored.type) ?? .login
+        notes = nil
+        login = nil
+        card = nil
+        identity = nil
+        favorite = stored.favorite
+        deletedDate = stored.deletedDate
+        creationDate = stored.creationDate
+        revisionDate = stored.revisionDate
+        decryptionFailed = true
     }
 }

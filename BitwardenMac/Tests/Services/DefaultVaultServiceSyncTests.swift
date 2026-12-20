@@ -133,6 +133,60 @@ class DefaultVaultServiceSyncTests: BitwardenMacTestCase {
         }
     }
 
+    /// `sync()` skips the full sync when the account has not been revised since the last sync,
+    /// mirroring the iOS app's `needsSync` check.
+    func test_sync_skippedWhenAccountNotRevised() async throws {
+        try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
+        XCTAssertEqual(apiClient.syncCallCount, 1)
+
+        apiClient.accountRevisionDateResult = .success(Date(timeIntervalSince1970: 1))
+
+        try await subject.sync()
+
+        XCTAssertEqual(apiClient.syncCallCount, 1)
+    }
+
+    /// `sync()` performs the full sync when the account was revised after the last sync.
+    func test_sync_performedWhenAccountRevised() async throws {
+        try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
+
+        apiClient.accountRevisionDateResult = .success(Date.distantFuture)
+
+        try await subject.sync()
+
+        XCTAssertEqual(apiClient.syncCallCount, 2)
+    }
+
+    /// `sync()` falls back to a full sync when the revision date check fails.
+    func test_sync_fullSyncWhenRevisionCheckFails() async throws {
+        try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
+
+        apiClient.accountRevisionDateResult = .failure(URLError(.notConnectedToInternet))
+
+        try await subject.sync()
+
+        XCTAssertEqual(apiClient.syncCallCount, 2)
+    }
+
+    /// `sync()` throws a descriptive `serverError` when the account's security stamp changed,
+    /// mirroring the iOS app's security stamp check.
+    func test_sync_securityStampChanged() async throws {
+        try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
+        sessionStore.session?.securityStamp = "old-stamp"
+        apiClient.syncResult = .success(SyncResponseModel(
+            ciphers: [],
+            folders: [],
+            profile: ProfileResponseModel(email: nil, premium: false, securityStamp: "new-stamp", id: "user-id"),
+        ))
+
+        await assertAsyncThrows(error: VaultServiceError.serverError(String(
+            localized: "Your account's security stamp changed. Please sign in again.",
+            comment: "Message shown when the account security stamp changes during sync.",
+        ))) {
+            try await self.subject.sync()
+        }
+    }
+
     /// `sync()` describes decoding failures with the coding path of the missing field.
     func test_sync_decodingError() async throws {
         try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)

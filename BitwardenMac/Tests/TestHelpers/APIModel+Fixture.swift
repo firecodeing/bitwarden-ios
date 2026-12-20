@@ -32,6 +32,8 @@ extension Session {
             masterKeyWrappedUserKey: masterKeyWrappedUserKey,
             salt: salt,
             privateKey: privateKey,
+            lastSyncDate: nil,
+            securityStamp: nil,
         )
     }
 }

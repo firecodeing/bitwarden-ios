@@ -48,6 +48,14 @@ struct Session: Codable, Equatable, KdfConfigProtocol {
     /// The user's encrypted private key, used as the account's V1 cryptographic state when
     /// initializing the SDK's user crypto.
     var privateKey: String
+
+    /// The date of the last successful vault sync, used to skip unnecessary full syncs,
+    /// mirroring the iOS app's last sync time tracking.
+    var lastSyncDate: Date?
+
+    /// The account's security stamp at the last sync, used to detect changes made from other
+    /// devices, mirroring the iOS app's security stamp check.
+    var securityStamp: String?
 }
 
 // MARK: - SessionStore
@@ -77,6 +85,11 @@ final class DefaultSessionStore: SessionStore {
     /// The keychain service identifier used for the session item.
     let service: String
 
+    var session: Session? {
+        guard let data = try? readData() else { return nil }
+        return try? JSONDecoder.defaultDecoder.decode(Session.self, from: data)
+    }
+
     /// Initializes the store.
     ///
     /// - Parameter service: The keychain service identifier used for the session item, which
@@ -85,13 +98,8 @@ final class DefaultSessionStore: SessionStore {
         self.service = service
     }
 
-    var session: Session? {
-        guard let data = try? readData() else { return nil }
-        return try? JSONDecoder.defaultDecoder.decode(Session.self, from: data)
-    }
-
     func save(_ session: Session) throws {
-        try writeData(try JSONEncoder.defaultEncoder.encode(session))
+        try writeData(JSONEncoder.defaultEncoder.encode(session))
     }
 
     func clear() throws {

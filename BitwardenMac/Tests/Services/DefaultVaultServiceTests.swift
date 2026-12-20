@@ -119,9 +119,9 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         XCTAssertEqual(items[0].login?.password, "hunter2")
     }
 
-    /// `items()` skips stored ciphers that cannot be decrypted with the current user key instead
-    /// of failing the entire vault.
-    func test_items_skipsUndecryptableCiphers() async throws {
+    /// `items()` surfaces ciphers that cannot be decrypted as placeholder items instead of failing
+    /// the entire vault, mirroring the iOS app's behavior.
+    func test_items_undecryptableCipherPlaceholder() async throws {
         try await Self.signIn(subject: subject, apiClient: apiClient)
         let item = VaultItem.fixture(name: "Decryptable")
         try await subject.save(item)
@@ -132,8 +132,14 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
 
         let items = try await subject.items()
 
-        XCTAssertEqual(items.count, 1)
-        XCTAssertEqual(items[0].name, "Decryptable")
+        XCTAssertEqual(items.count, 2)
+        let placeholder = try XCTUnwrap(items.first { $0.decryptionFailed })
+        XCTAssertEqual(placeholder.id, "broken-cipher")
+        XCTAssertEqual(placeholder.name, String(
+            localized: "Cannot Decrypt",
+            comment: "Name of a vault item placeholder that could not be decrypted.",
+        ))
+        XCTAssertTrue(items.contains { $0.name == "Decryptable" && !$0.decryptionFailed })
     }
 
     /// `delete(id:)` marks the item as deleted without removing it from the store.

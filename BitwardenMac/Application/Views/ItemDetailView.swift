@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The detail view of the selected vault item.
 struct ItemDetailView: View {
+    // MARK: Instance Properties
+
     /// The store backing the view.
     @ObservedObject var store: VaultStore
 
@@ -9,9 +11,48 @@ struct ItemDetailView: View {
     let item: VaultItem
 
     /// Whether the passwords and card numbers are revealed in the view.
-    @State private var isSensitiveVisible = false
+    @State var isSensitiveVisible = false
 
     var body: some View {
+        if item.decryptionFailed {
+            decryptionFailedView
+                .navigationTitle(item.name)
+        } else {
+            defaultContent
+        }
+    }
+
+    /// The detail view for an item that could not be decrypted, mirroring the iOS app's
+    /// placeholder items: no decrypted content is shown, and no actions that could modify the
+    /// stored cipher are offered.
+    private var decryptionFailedView: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.title)
+                .foregroundStyle(.secondary)
+            Text(
+                String(
+                    localized: "This item cannot be decrypted.",
+                    comment: "Message shown when a vault item cannot be decrypted with the current user key.",
+                ),
+            )
+            .multilineTextAlignment(.center)
+            Text(
+                String(
+                    localized: "It may belong to an organization or was encrypted with a different key.",
+                    comment: "Explanation of why a vault item cannot be decrypted.",
+                ),
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The detail view of an item with decrypted content.
+    @ViewBuilder private var defaultContent: some View {
         VStack(spacing: 0) {
             header
             if let strength = passwordWarning {
@@ -25,7 +66,12 @@ struct ItemDetailView: View {
                             .textSelection(.enabled)
                     }
                 }
-                Section(String(localized: "Item Details", comment: "Header for the metadata section of a vault item.")) {
+                Section(
+                    String(
+                        localized: "Item Details",
+                        comment: "Header for the metadata section of a vault item.",
+                    ),
+                ) {
                     LabeledContent(String(localized: "Created", comment: "Label for a vault item's creation date.")) {
                         Text(item.creationDate, style: .date)
                     }
@@ -69,7 +115,10 @@ struct ItemDetailView: View {
                     } label: {
                         Image(systemName: "trash")
                     }
-                    .help(Text(String(localized: "Move to Trash", comment: "Button to move a vault item to the trash.")))
+                    .help(Text(String(
+                        localized: "Move to Trash",
+                        comment: "Button to move a vault item to the trash.",
+                    )))
                 } else {
                     Button {
                         Task { await store.restore(item) }
@@ -83,7 +132,10 @@ struct ItemDetailView: View {
                     } label: {
                         Image(systemName: "trash")
                     }
-                    .help(Text(String(localized: "Delete Permanently", comment: "Button to permanently delete a vault item.")))
+                    .help(Text(String(
+                        localized: "Delete Permanently",
+                        comment: "Button to permanently delete a vault item.",
+                    )))
                 }
             }
         }
@@ -91,7 +143,10 @@ struct ItemDetailView: View {
             if hasSensitiveFields {
                 Toggle(isOn: $isSensitiveVisible) {
                     Label(
-                        String(localized: "Show Hidden Fields", comment: "Toggle to reveal hidden fields in a vault item."),
+                        String(
+                            localized: "Show Hidden Fields",
+                            comment: "Toggle to reveal hidden fields in a vault item.",
+                        ),
                         systemImage: isSensitiveVisible ? "eye.slash" : "eye",
                     )
                 }
@@ -110,27 +165,6 @@ struct ItemDetailView: View {
         }
         let strength = PasswordStrength(password: password)
         return strength == .weak || strength == .fair ? strength : nil
-    }
-
-    /// A banner warning about the strength of the item's password.
-    ///
-    /// - Parameter strength: The strength that triggered the warning.
-    private func warningBanner(_ strength: PasswordStrength) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(strength.color)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(String(localized: "Weak Password", comment: "Title of the weak password warning banner."))
-                    .font(.callout.weight(.semibold))
-                Text(String(localized: "Consider updating this password to keep the account safe.", comment: "Message of the weak password warning banner."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(strength.color.opacity(0.1))
     }
 
     /// The header showing the item's icon, name, and subtitle.
@@ -171,219 +205,41 @@ struct ItemDetailView: View {
                 : String(localized: "Add Favorite", comment: "Button to add an item to favorites.")))
     }
 
-    /// The name, favorite, and category-specific fields of the item.
-    @ViewBuilder
-    private var itemFields: some View {
-        Section {
-            LabeledContent(String(localized: "Name", comment: "Label for a vault item's name.")) {
-                Text(item.name)
-                    .textSelection(.enabled)
-            }
-            if item.favorite {
-                LabeledContent {
-                    Image(systemName: "star.fill")
-                        .foregroundStyle(.yellow)
-                } label: {
-                    Text(String(localized: "Favorite", comment: "Label for a vault item's favorite status."))
-                }
-            }
-            itemDetailsSection
-        }
-    }
+    // MARK: Methods
 
-    /// Whether the item has fields hidden by the reveal toggle.
-    private var hasSensitiveFields: Bool {
-        switch item.category {
-        case .login:
-            item.login?.password?.isEmpty == false
-        case .card:
-            item.card?.number?.isEmpty == false || item.card?.code?.isEmpty == false
-        case .identity:
-            item.identity?.ssn?.isEmpty == false
-        case .secureNote:
-            false
-        }
-    }
-
-    /// The category-specific section of the detail view.
-    @ViewBuilder
-    private var itemDetailsSection: some View {
-        switch item.category {
-        case .login:
-            loginDetails
-        case .card:
-            cardDetails
-        case .identity:
-            identityDetails
-        case .secureNote:
-            EmptyView()
-        }
-    }
-
-    /// The login details of the item.
-    @ViewBuilder
-    private var loginDetails: some View {
-        if let login = item.login {
-            Section(String(localized: "Login", comment: "Header for the login section of a vault item.")) {
-                if let username = login.username, !username.isEmpty {
-                    CopyableField(label: String(localized: "Username", comment: "Label for a login's username."), value: username)
-                }
-                if let password = login.password, !password.isEmpty {
-                    LabeledContent(String(localized: "Password", comment: "Label for a login's password.")) {
-                        if isSensitiveVisible {
-                            Text(password)
-                                .textSelection(.enabled)
-                                .font(.body.monospaced())
-                        } else {
-                            Text("••••••••••••")
-                        }
-                    }
-                    if isSensitiveVisible {
-                        passwordStrengthRow(PasswordStrength(password: login.password))
-                    }
-                }
-                if let totp = login.totp, !totp.isEmpty {
-                    CopyableField(
-                        label: String(localized: "TOTP", comment: "Label for a login's TOTP code."),
-                        value: totp,
-                        sensitive: true,
-                    )
-                }
-                ForEach(login.uris, id: \.self) { uri in
-                    uriField(uri)
-                }
-            }
-        }
-    }
-
-    /// The card details of the item.
-    @ViewBuilder
-    private var cardDetails: some View {
-        if let card = item.card {
-            Section(String(localized: "Card", comment: "Header for the card section of a vault item.")) {
-                if let cardholderName = card.cardholderName, !cardholderName.isEmpty {
-                    CopyableField(label: String(localized: "Cardholder Name", comment: "Label for a card's cardholder name."), value: cardholderName)
-                }
-                if let number = card.number, !number.isEmpty {
-                    LabeledContent(String(localized: "Number", comment: "Label for a card's number.")) {
-                        if isSensitiveVisible {
-                            Text(number)
-                                .textSelection(.enabled)
-                                .font(.body.monospaced())
-                        } else {
-                            Text("•••• •••• •••• " + String(number.suffix(4)))
-                        }
-                    }
-                }
-                if let brand = card.brand, !brand.isEmpty {
-                    LabeledContent(String(localized: "Brand", comment: "Label for a card's brand.")) {
-                        Text(brand)
-                    }
-                }
-                if let expMonth = card.expMonth, !expMonth.isEmpty, let expYear = card.expYear, !expYear.isEmpty {
-                    LabeledContent(String(localized: "Expiration", comment: "Label for a card's expiration date.")) {
-                        Text("\(expMonth)/\(expYear)")
-                    }
-                }
-                if let code = card.code, !code.isEmpty {
-                    LabeledContent(String(localized: "Security Code", comment: "Label for a card's security code.")) {
-                        if isSensitiveVisible {
-                            Text(code)
-                                .textSelection(.enabled)
-                        } else {
-                            Text("•••")
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// The identity details of the item.
-    @ViewBuilder
-    private var identityDetails: some View {
-        if let identity = item.identity {
-            Section(String(localized: "Identity", comment: "Header for the identity section of a vault item.")) {
-                ForEach(identityDisplayFields(identity), id: \.label) { field in
-                    if field.sensitive, !isSensitiveVisible {
-                        LabeledContent(field.label) {
-                            Text("••••••••")
-                        }
-                    } else {
-                        CopyableField(label: field.label, value: field.value)
-                    }
-                }
-            }
-        }
-    }
-
-    /// A row displaying a login URI with a link and copy button.
+    /// A banner warning about the strength of the item's password.
     ///
-    /// - Parameter uri: The URI to display.
-    private func uriField(_ uri: String) -> some View {
-        LabeledContent {
-            HStack {
-                if let url = URL(string: uri) {
-                    Link(uri, destination: url)
-                        .lineLimit(1)
-                } else {
-                    Text(uri)
-                        .textSelection(.enabled)
-                        .lineLimit(1)
-                }
-                Button {
-                    NSPasteboard.general.copyText(uri)
-                } label: {
-                    Image(systemName: "doc.on.doc")
-                }
-                .buttonStyle(.borderless)
-                .help(Text(String(localized: "Copy", comment: "Button to copy a field's value.")))
+    /// - Parameter strength: The strength that triggered the warning.
+    private func warningBanner(_ strength: PasswordStrength) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(strength.color)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(String(localized: "Weak Password", comment: "Title of the weak password warning banner."))
+                    .font(.callout.weight(.semibold))
+                Text(String(
+                    localized: "Consider updating this password to keep the account safe.",
+                    comment: "Message of the weak password warning banner.",
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-        } label: {
-            Text(String(localized: "URI", comment: "Label for a login's URI."))
+            Spacer()
         }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(strength.color.opacity(0.1))
     }
+}
 
-    /// A row displaying the strength of a password.
-    ///
-    /// - Parameter strength: The strength to display.
-    private func passwordStrengthRow(_ strength: PasswordStrength) -> some View {
-        LabeledContent {
-            HStack(spacing: 4) {
-                Image(systemName: strength.systemImage)
-                    .foregroundStyle(strength.color)
-                Text(strength.localizedTitle)
-                    .foregroundStyle(strength.color)
-            }
-        } label: {
-            Text(String(localized: "Strength", comment: "Label for a password's strength."))
-        }
-    }
+/// A non-empty display field of an identity in the detail view.
+struct IdentityDisplayField {
+    /// The localized label of the field.
+    let label: String
 
-    /// The non-empty display fields of an identity.
-    private func identityDisplayFields(_ identity: IdentityDetails) -> [(label: String, value: String, sensitive: Bool)] {
-        var fields: [(String, String, Bool)] = []
-        func add(_ label: String, _ value: String?, sensitive: Bool = false) {
-            if let value, !value.isEmpty {
-                fields.append((label, value, sensitive))
-            }
-        }
-        add(String(localized: "Title", comment: "Label for an identity's title."), identity.title)
-        add(String(localized: "First Name", comment: "Label for an identity's first name."), identity.firstName)
-        add(String(localized: "Middle Name", comment: "Label for an identity's middle name."), identity.middleName)
-        add(String(localized: "Last Name", comment: "Label for an identity's last name."), identity.lastName)
-        add(String(localized: "Company", comment: "Label for an identity's company."), identity.company)
-        add(String(localized: "Email", comment: "Label for an identity's email."), identity.email)
-        add(String(localized: "Phone", comment: "Label for an identity's phone number."), identity.phone)
-        add(String(localized: "Address", comment: "Label for an identity's address."), identity.address1)
-        add(String(localized: "City", comment: "Label for an identity's city."), identity.city)
-        add(String(localized: "State", comment: "Label for an identity's state."), identity.state)
-        add(String(localized: "Postal Code", comment: "Label for an identity's postal code."), identity.postalCode)
-        add(String(localized: "Country", comment: "Label for an identity's country."), identity.country)
-        add(String(localized: "Social Security Number", comment: "Label for an identity's social security number."), identity.ssn, sensitive: true)
-        add(String(localized: "Username", comment: "Label for an identity's username."), identity.username)
-        add(String(localized: "Passport Number", comment: "Label for an identity's passport number."), identity.passportNumber, sensitive: true)
-        add(String(localized: "License Number", comment: "Label for an identity's license number."), identity.licenseNumber, sensitive: true)
-        return fields
-    }
+    /// The value of the field.
+    let value: String
+
+    /// Whether the field is sensitive and hidden until revealed.
+    let sensitive: Bool
 }

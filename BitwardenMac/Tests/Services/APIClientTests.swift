@@ -186,6 +186,49 @@ class APIClientTests: BitwardenMacTestCase {
         XCTAssertNil(response.profile?.securityStamp)
     }
 
+    /// `sync()` decodes a secure note cipher whose secure note omits the type, as some servers do.
+    func test_sync_secureNoteWithoutType() async throws {
+        sessionStore.session = .fixture()
+        client.sendResult = .success(MockHTTPClient.response(json: """
+        {
+          "ciphers": [
+            {
+              "id": "1",
+              "name": "2.name|name==|name==",
+              "type": 2,
+              "favorite": false,
+              "edit": true,
+              "viewPassword": true,
+              "organizationUseTotp": false,
+              "creationDate": "2023-11-14T21:44:41.381Z",
+              "revisionDate": "2023-11-14T21:44:41.381Z",
+              "secureNote": {}
+            }
+          ],
+          "folders": []
+        }
+        """))
+
+        let response = try await subject.sync()
+
+        XCTAssertEqual(response.ciphers.count, 1)
+        XCTAssertNil(response.ciphers[0].secureNote?.type)
+    }
+
+    /// `accountRevisionDate()` sends a GET to `/accounts/revision-date` and parses the epoch
+    /// milliseconds response body.
+    func test_accountRevisionDate_success() async throws {
+        sessionStore.session = .fixture()
+        client.sendResult = .success(MockHTTPClient.response(json: "1700000000000"))
+
+        let date = try await subject.accountRevisionDate()
+
+        XCTAssertEqual(date, Date(timeIntervalSince1970: 1_700_000_000))
+        let request = try XCTUnwrap(client.requests.last)
+        XCTAssertEqual(request.method, .get)
+        XCTAssertTrue(request.url.absoluteString.hasSuffix("/accounts/revision-date"))
+    }
+
     /// `sync()` throws a `ServerError` when the server responds with an error model.
     func test_sync_serverError() async {
         sessionStore.session = .fixture()

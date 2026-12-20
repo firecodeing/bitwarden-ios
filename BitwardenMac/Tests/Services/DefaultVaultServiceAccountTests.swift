@@ -73,8 +73,11 @@ class DefaultVaultServiceAccountTests: BitwardenMacTestCase {
         XCTAssertEqual(apiClient.loginCalls.count, 1)
         XCTAssertEqual(apiClient.loginCalls[0].email, email)
         XCTAssertFalse(apiClient.loginCalls[0].passwordHash.isEmpty)
-        XCTAssertEqual(sessionStore.savedSessions.count, 1)
+        // The session is saved once at sign-in and again after the sync records the last sync
+        // date and security stamp.
+        XCTAssertEqual(sessionStore.savedSessions.count, 2)
         XCTAssertEqual(sessionStore.savedSessions[0].email, email)
+        XCTAssertNotNil(sessionStore.savedSessions[1].lastSyncDate)
         XCTAssertTrue(subject.isSignedIn)
         XCTAssertEqual(subject.accountEmail, email)
         XCTAssertEqual(apiClient.syncCallCount, 1)

@@ -28,6 +28,13 @@ protocol APIClient: AnyObject {
     ///
     func sync() async throws -> SyncResponseModel
 
+    /// Fetches the account's last revision date, used to skip full syncs when the account has
+    /// not changed since the last sync, mirroring the iOS app's `needsSync` check.
+    ///
+    /// - Returns: The account's last revision date, or `nil` when it cannot be determined.
+    ///
+    func accountRevisionDate() async throws -> Date?
+
     /// Creates a folder for the signed-in user.
     ///
     /// - Parameter folder: The request model for the folder to create.
@@ -150,6 +157,11 @@ final class DefaultAPIClient: APIClient {
 
     func sync() async throws -> SyncResponseModel {
         try await apiService.send(SyncRequest())
+    }
+
+    func accountRevisionDate() async throws -> Date? {
+        let response = try await apiService.send(AccountRevisionDateRequest())
+        return response.date
     }
 
     func createFolder(_ folder: FolderRequestModel) async throws -> FolderResponseModel {

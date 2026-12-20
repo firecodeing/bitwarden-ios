@@ -284,12 +284,13 @@ struct CipherIdentityModel: Codable, Equatable {
 
 // MARK: - CipherSecureNoteModel
 
-/// API response model for the secure note details of a cipher.
+/// API response model for the secure note details of a cipher. The type is optional, mirroring
+/// the iOS app's default-value handling, because some servers omit it.
 struct CipherSecureNoteModel: Codable, Equatable {
     // MARK: Properties
 
     /// The type of the secure note.
-    let type: UInt8
+    let type: UInt8?
 }
 
 // MARK: - CipherFieldModel

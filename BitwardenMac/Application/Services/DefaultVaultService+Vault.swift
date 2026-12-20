@@ -31,12 +31,13 @@ extension DefaultVaultService {
                 let cipherView = try await client.vault().ciphers().decrypt(cipher: stored.cipher)
                 items.append(VaultItem(cipherView: cipherView))
             } catch {
-                // Skip ciphers that cannot be decrypted with the current user key, such as
-                // organization ciphers whose keys are wrapped by the organization's key. Failing
-                // the entire vault for one undecryptable cipher makes it unusable.
+                // Mirror the iOS app: surface ciphers that cannot be decrypted with the current
+                // user key (such as organization ciphers) as placeholder items instead of failing
+                // or hiding the entire vault.
                 vaultServiceLogger.error(
-                    "Skipping cipher \(stored.id ?? "unknown") that could not be decrypted: \(error)",
+                    "Cipher \(stored.id ?? "unknown") could not be decrypted: \(error)",
                 )
+                items.append(VaultItem(decryptionFailureOf: stored))
             }
         }
         return items

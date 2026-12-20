@@ -17,6 +17,9 @@ final class MockAPIClient: APIClient {
     /// The result returned by `sync()`.
     var syncResult: Result<SyncResponseModel, Error> = .success(.fixture())
 
+    /// The result returned by `accountRevisionDate()`.
+    var accountRevisionDateResult: Result<Date?, Error> = .success(nil)
+
     /// The results returned by `createFolder(_:)`, in order.
     var createFolderResults: [Result<FolderResponseModel, Error>] = []
 
@@ -34,6 +37,9 @@ final class MockAPIClient: APIClient {
 
     /// The number of times `sync()` was called.
     private(set) var syncCallCount = 0
+
+    /// The number of times `accountRevisionDate()` was called.
+    private(set) var accountRevisionDateCallCount = 0
 
     /// The request models passed to `createFolder(_:)`.
     private(set) var createFolderCalls: [FolderRequestModel] = []
@@ -59,6 +65,11 @@ final class MockAPIClient: APIClient {
     func sync() async throws -> SyncResponseModel {
         syncCallCount += 1
         return try syncResult.get()
+    }
+
+    func accountRevisionDate() async throws -> Date? {
+        accountRevisionDateCallCount += 1
+        return try accountRevisionDateResult.get()
     }
 
     func createFolder(_ folder: FolderRequestModel) async throws -> FolderResponseModel {

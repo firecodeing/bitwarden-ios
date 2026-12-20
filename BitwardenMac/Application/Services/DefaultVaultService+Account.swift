@@ -65,13 +65,39 @@ extension DefaultVaultService {
 
     func sync() async throws {
         _ = try requireClient()
-        guard sessionStore.session != nil else { throw VaultServiceError.vaultLocked }
+        guard var session = sessionStore.session else { throw VaultServiceError.vaultLocked }
+
+        // Mirror the iOS app's `needsSync` check: skip the full sync when the account has not
+        // been revised since the last sync. A failure of the revision check falls back to a
+        // full sync rather than skipping it.
+        if let lastSyncDate = session.lastSyncDate {
+            let revisionDate = try? await performAPI {
+                try await self.apiClient.accountRevisionDate()
+            }
+            if let revisionDate, lastSyncDate >= revisionDate {
+                return
+            }
+        }
+
         let response = try await performAPI {
             try await self.apiClient.sync()
         }
 
+        // Mirror the iOS app's security stamp check: a changed stamp means the account was
+        // accessed from another device and the locally stored keys may no longer be valid.
+        if let savedStamp = session.securityStamp,
+           let currentStamp = response.profile?.securityStamp,
+           savedStamp != currentStamp {
+            throw VaultServiceError.serverError(String(
+                localized: "Your account's security stamp changed. Please sign in again.",
+                comment: "Message shown when the account security stamp changes during sync.",
+            ))
+        }
+
         // Server ciphers replace stored ciphers with the same id; local-only ciphers are kept
-        // until cipher changes are pushed to the server.
+        // until cipher changes are pushed to the server. The iOS app replaces the whole list
+        // because it pushes every edit to the server immediately; the mac app does not push
+        // writes yet, so merging preserves unsynced local changes.
         let serverCiphers = response.ciphers.map(StoredCipher.init(responseModel:))
         let merged = try Self.merging(server: serverCiphers, into: cipherStore.read())
         try cipherStore.write(merged)
@@ -81,6 +107,12 @@ extension DefaultVaultService {
         let serverFolders = response.folders.map(StoredFolder.init(responseModel:))
         let mergedFolders = try Self.merging(folders: serverFolders, into: folderStore.read())
         try folderStore.write(mergedFolders)
+
+        session.lastSyncDate = Date()
+        if let stamp = response.profile?.securityStamp {
+            session.securityStamp = stamp
+        }
+        try sessionStore.save(session)
     }
 
     // MARK: Private Methods
@@ -136,6 +168,8 @@ extension DefaultVaultService {
             masterKeyWrappedUserKey: userKey,
             salt: email,
             privateKey: privateKey,
+            lastSyncDate: nil,
+            securityStamp: nil,
         ))
     }
 }
