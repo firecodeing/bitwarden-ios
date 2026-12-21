@@ -103,7 +103,7 @@ struct VaultItem: Identifiable, Equatable {
     /// Creates a placeholder item for a stored cipher that could not be decrypted, mirroring the
     /// iOS app's `CipherListView(cipherDecryptFailure:)`: the item keeps its identifier, category,
     /// and dates, but has no decrypted content.
-    init(decryptionFailureOf stored: StoredCipher) {
+    init(decryptionFailureOf stored: CipherDetailsResponseModel) {
         id = stored.id ?? UUID().uuidString.lowercased()
         folderId = stored.folderId
         name = String(

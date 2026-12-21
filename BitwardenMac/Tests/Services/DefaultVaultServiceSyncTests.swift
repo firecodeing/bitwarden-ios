@@ -49,7 +49,7 @@ class DefaultVaultServiceSyncTests: BitwardenMacTestCase {
     /// same identifier and keeping local-only ciphers.
     func test_sync_mergesServerCiphers() async throws {
         try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
-        let localCipher = StoredCipher.fixture(name: "2.Local|AAA=")
+        let localCipher = CipherDetailsResponseModel.fixture(name: "2.Local|AAA=")
         cipherStore.ciphers = [localCipher]
         let serverReplacement = CipherDetailsResponseModel.fixture(
             id: localCipher.id ?? "",
@@ -87,12 +87,12 @@ class DefaultVaultServiceSyncTests: BitwardenMacTestCase {
     /// `merging(server:into:)` replaces stored ciphers with the same identifier, appends new
     /// ciphers, and skips server ciphers without an identifier.
     func test_merging() {
-        let local1 = StoredCipher.fixture(name: "2.Local1|AAA=")
-        var local2 = StoredCipher.fixture(name: "2.Local2|AAA=")
+        let local1 = CipherDetailsResponseModel.fixture(name: "2.Local1|AAA=")
+        var local2 = CipherDetailsResponseModel.fixture(name: "2.Local2|AAA=")
         local2.id = "2"
-        var serverReplacement = StoredCipher.fixture(name: "2.Replacement|AAA=")
+        var serverReplacement = CipherDetailsResponseModel.fixture(name: "2.Replacement|AAA=")
         serverReplacement.id = local1.id
-        var serverNoId = StoredCipher.fixture(name: "2.NoId|AAA=")
+        var serverNoId = CipherDetailsResponseModel.fixture(name: "2.NoId|AAA=")
         serverNoId.id = nil
 
         let merged = DefaultVaultService.merging(

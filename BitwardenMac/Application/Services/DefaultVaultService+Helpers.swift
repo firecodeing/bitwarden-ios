@@ -108,7 +108,7 @@ extension DefaultVaultService {
     }
 
     /// Inserts the provided cipher into the store, replacing any existing cipher with the same id.
-    func upsert(_ cipher: StoredCipher) throws {
+    func upsert(_ cipher: CipherDetailsResponseModel) throws {
         var ciphers = try cipherStore.read()
         if let index = ciphers.firstIndex(where: { idsMatch($0.id, cipher.id) }) {
             ciphers[index] = cipher
@@ -120,7 +120,7 @@ extension DefaultVaultService {
 
     /// Applies the provided mutation to the stored cipher with the given id and persists the
     /// result.
-    func update(id: String, mutate: (inout StoredCipher) -> Void) throws {
+    func update(id: String, mutate: (inout CipherDetailsResponseModel) -> Void) throws {
         var ciphers = try cipherStore.read()
         guard let index = ciphers.firstIndex(where: { idsMatch($0.id, id) }) else { return }
         mutate(&ciphers[index])
@@ -128,7 +128,7 @@ extension DefaultVaultService {
     }
 
     /// Persists the provided ciphers.
-    func writeCiphers(_ ciphers: [StoredCipher]) throws {
+    func writeCiphers(_ ciphers: [CipherDetailsResponseModel]) throws {
         try cipherStore.write(ciphers)
     }
 
