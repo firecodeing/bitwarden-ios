@@ -113,7 +113,7 @@ class DefaultVaultServiceFolderTests: BitwardenMacTestCase {
     /// clears the folder assignment of its items, mirroring the server's behavior.
     func test_deleteFolder_signedIn() async throws {
         try await DefaultVaultServiceTests.signIn(subject: subject, apiClient: apiClient)
-        var cipher = StoredCipher.fixture()
+        var cipher = CipherDetailsResponseModel.fixture()
         cipher.id = "cipher-1"
         cipher.folderId = "folder-1"
         cipherStore.ciphers = [cipher]

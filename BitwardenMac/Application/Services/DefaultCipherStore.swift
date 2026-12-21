@@ -17,13 +17,13 @@ final class DefaultCipherStore: CipherStore {
         }
     }
 
-    func read() throws -> [StoredCipher] {
+    func read() throws -> [CipherDetailsResponseModel] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
         let data = try Data(contentsOf: fileURL)
-        return try JSONDecoder.iso8601.decode([StoredCipher].self, from: data)
+        return try JSONDecoder.iso8601.decode([CipherDetailsResponseModel].self, from: data)
     }
 
-    func write(_ ciphers: [StoredCipher]) throws {
+    func write(_ ciphers: [CipherDetailsResponseModel]) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]

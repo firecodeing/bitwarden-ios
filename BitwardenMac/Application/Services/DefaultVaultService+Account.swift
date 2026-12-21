@@ -98,7 +98,7 @@ extension DefaultVaultService {
         // until cipher changes are pushed to the server. The iOS app replaces the whole list
         // because it pushes every edit to the server immediately; the mac app does not push
         // writes yet, so merging preserves unsynced local changes.
-        let serverCiphers = response.ciphers.map(StoredCipher.init(responseModel:))
+        let serverCiphers = response.ciphers
         let merged = try Self.merging(server: serverCiphers, into: cipherStore.read())
         try cipherStore.write(merged)
 

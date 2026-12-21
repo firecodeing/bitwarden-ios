@@ -28,7 +28,10 @@ extension DefaultVaultService {
         var items: [VaultItem] = []
         for stored in try cipherStore.read() {
             do {
-                let cipherView = try await client.vault().ciphers().decrypt(cipher: stored.cipher)
+                guard let cipher = BitwardenSdk.Cipher(responseModel: stored) else {
+                    throw VaultServiceError.serverError("Cipher missing id.")
+                }
+                let cipherView = try await client.vault().ciphers().decrypt(cipher: cipher)
                 items.append(VaultItem(cipherView: cipherView))
             } catch {
                 // Mirror the iOS app: surface ciphers that cannot be decrypted with the current
@@ -48,7 +51,19 @@ extension DefaultVaultService {
         var cipherView = item.cipherView
         // cipherView.revisionDate = Date()
         let context = try await client.vault().ciphers().encrypt(cipherView: cipherView)
-        try upsert(StoredCipher(cipher: context.cipher))
+
+        if isSignedIn {
+            // Push the encrypted cipher to the server, then store the server's response.
+            // This mirrors the iOS app's `DefaultCipherService.addCipherWithServer`.
+            let response = try await performAPI {
+                try await self.apiClient.createCipher(context.cipher)
+            }
+            try upsert(response)
+        } else {
+            // Offline: store locally only.
+            let stored = try CipherDetailsResponseModel(cipher: context.cipher)
+            try upsert(stored)
+        }
     }
 
     func delete(id: String) async throws {

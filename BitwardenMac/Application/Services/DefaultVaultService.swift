@@ -123,7 +123,10 @@ final class DefaultVaultService: VaultService {
     ///   - stored: The locally stored ciphers.
     /// - Returns: The merged list of ciphers.
     ///
-    static func merging(server: [StoredCipher], into stored: [StoredCipher]) -> [StoredCipher] {
+    static func merging(
+        server: [CipherDetailsResponseModel],
+        into stored: [CipherDetailsResponseModel],
+    ) -> [CipherDetailsResponseModel] {
         var merged = stored
         for serverCipher in server {
             guard let id = serverCipher.id else { continue }

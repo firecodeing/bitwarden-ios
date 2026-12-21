@@ -40,7 +40,7 @@ class DefaultCipherStoreTests: BitwardenMacTestCase {
 
     /// `write(_:)` followed by `read()` returns the written ciphers.
     func test_writeRead_roundTrip() throws {
-        let cipher = StoredCipher.fixture(name: "2.Name|AAA=")
+        let cipher = CipherDetailsResponseModel.fixture(name: "2.Name|AAA=")
         try subject.write([cipher])
 
         let ciphers = try subject.read()
@@ -49,8 +49,8 @@ class DefaultCipherStoreTests: BitwardenMacTestCase {
 
     /// `write(_:)` replaces any previously stored ciphers.
     func test_write_replacesPreviousContents() throws {
-        try subject.write([StoredCipher.fixture(name: "2.First|AAA=")])
-        try subject.write([StoredCipher.fixture(name: "2.Second|AAA=")])
+        try subject.write([CipherDetailsResponseModel.fixture(name: "2.First|AAA=")])
+        try subject.write([CipherDetailsResponseModel.fixture(name: "2.Second|AAA=")])
 
         let ciphers = try subject.read()
         XCTAssertEqual(ciphers.count, 1)
@@ -59,12 +59,12 @@ class DefaultCipherStoreTests: BitwardenMacTestCase {
 
     /// Ciphers are persisted as ISO-8601 encoded JSON, matching the SDK's `DateTime` format.
     func test_write_iso8601Dates() throws {
-        let cipher = StoredCipher.fixture(name: "2.Name|AAA=")
+        let cipher = CipherDetailsResponseModel.fixture(name: "2.Name|AAA=")
         try subject.write([cipher])
 
         let data = try Data(contentsOf: fileURL)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("creationDate"))
-        let decoded = try JSONDecoder.iso8601.decode([StoredCipher].self, from: data)
+        XCTAssertTrue(String(bytes: data, encoding: .utf8)?.contains("creationDate") == true)
+        let decoded = try JSONDecoder.iso8601.decode([CipherDetailsResponseModel].self, from: data)
         XCTAssertEqual(decoded, [cipher])
     }
 }

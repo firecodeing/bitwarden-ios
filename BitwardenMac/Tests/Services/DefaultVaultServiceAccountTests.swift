@@ -90,6 +90,9 @@ class DefaultVaultServiceAccountTests: BitwardenMacTestCase {
         defaults.removePersistentDomain(forName: #function)
         let environmentStateService = DefaultEnvironmentStateService(defaults: defaults)
         let subject = DefaultVaultService(
+            userKeyStore: userKeyStore,
+            cipherStore: cipherStore,
+            folderStore: folderStore,
             apiClient: apiClient,
             sessionStore: sessionStore,
             environmentStateService: environmentStateService,

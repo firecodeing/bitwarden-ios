@@ -125,7 +125,7 @@ class DefaultVaultServiceTests: BitwardenMacTestCase {
         try await Self.signIn(subject: subject, apiClient: apiClient)
         let item = VaultItem.fixture(name: "Decryptable")
         try await subject.save(item)
-        var broken = StoredCipher.fixture()
+        var broken = CipherDetailsResponseModel.fixture()
         broken.id = "broken-cipher"
         broken.name = "not-valid-ciphertext"
         cipherStore.ciphers.append(broken)

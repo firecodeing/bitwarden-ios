@@ -1,3 +1,4 @@
+import BitwardenSdk
 import Foundation
 
 @testable import BitwardenMac
@@ -20,6 +21,9 @@ final class MockAPIClient: APIClient {
     /// The result returned by `accountRevisionDate()`.
     var accountRevisionDateResult: Result<Date?, Error> = .success(nil)
 
+    /// The result returned by `createCipher(_:)`.
+    var createCipherResult: Result<CipherDetailsResponseModel, Error> = .success(.fixture())
+
     /// The results returned by `createFolder(_:)`, in order.
     var createFolderResults: [Result<FolderResponseModel, Error>] = []
 
@@ -40,6 +44,12 @@ final class MockAPIClient: APIClient {
 
     /// The number of times `accountRevisionDate()` was called.
     private(set) var accountRevisionDateCallCount = 0
+
+    /// The number of times `createCipher(_:)` was called.
+    private(set) var createCipherCallCount = 0
+
+    /// The SDK ciphers passed to `createCipher(_:)`.
+    private(set) var createCipherCalls: [BitwardenSdk.Cipher] = []
 
     /// The request models passed to `createFolder(_:)`.
     private(set) var createFolderCalls: [FolderRequestModel] = []
@@ -71,6 +81,99 @@ final class MockAPIClient: APIClient {
         accountRevisionDateCallCount += 1
         return try accountRevisionDateResult.get()
     }
+
+    // swiftlint:disable function_body_length
+    func createCipher(_ cipher: BitwardenSdk.Cipher) async throws -> CipherDetailsResponseModel {
+        createCipherCallCount += 1
+        createCipherCalls.append(cipher)
+        if case .failure = createCipherResult {
+            return try createCipherResult.get()
+        }
+        // Echo back the cipher as the server would, assigning an ID if the SDK cipher has none.
+        // The SDK cipher from encrypt() has no id; the server assigns one.
+        return CipherDetailsResponseModel(
+            archivedDate: cipher.archivedDate,
+            attachments: nil,
+            bankAccount: nil,
+            card: cipher.card.map { card in
+                CipherCardModel(
+                    brand: card.brand,
+                    cardholderName: card.cardholderName,
+                    code: card.code,
+                    expMonth: card.expMonth,
+                    expYear: card.expYear,
+                    number: card.number,
+                )
+            },
+            collectionIds: cipher.collectionIds,
+            creationDate: cipher.creationDate,
+            data: cipher.data,
+            deletedDate: cipher.deletedDate,
+            driversLicense: nil,
+            edit: cipher.edit,
+            favorite: cipher.favorite,
+            fields: nil,
+            folderId: cipher.folderId,
+            id: cipher.id ?? UUID().uuidString.lowercased(),
+            identity: cipher.identity.map { identity in
+                CipherIdentityModel(
+                    address1: identity.address1,
+                    city: identity.city,
+                    company: identity.company,
+                    country: identity.country,
+                    email: identity.email,
+                    expirationDate: nil,
+                    firstName: identity.firstName,
+                    issueDate: nil,
+                    issuingAuthority: nil,
+                    lastName: identity.lastName,
+                    licenseNumber: identity.licenseNumber,
+                    middleName: identity.middleName,
+                    passportNumber: identity.passportNumber,
+                    phone: identity.phone,
+                    postalCode: identity.postalCode,
+                    ssn: identity.ssn,
+                    state: identity.state,
+                    title: identity.title,
+                    username: identity.username,
+                )
+            },
+            key: cipher.key,
+            login: cipher.login.map { login in
+                CipherLoginModel(
+                    autofillOnPageLoad: login.autofillOnPageLoad,
+                    password: login.password,
+                    passwordRevisionDate: login.passwordRevisionDate,
+                    totp: login.totp,
+                    uris: login.uris?.compactMap { uri in
+                        LoginURIModel(
+                            match: uri.match?.rawValue,
+                            uri: uri.uri,
+                            uriChecksum: uri.uriChecksum,
+                        )
+                    },
+                    username: login.username,
+                )
+            },
+            name: cipher.name,
+            notes: cipher.notes,
+            organizationId: cipher.organizationId,
+            organizationUseTotp: cipher.organizationUseTotp,
+            passport: nil,
+            passwordHistory: nil,
+            permissions: nil,
+            reprompt: cipher.reprompt.rawValue,
+            revisionDate: cipher.revisionDate,
+            secureNote: cipher.secureNote.map { note in
+                CipherSecureNoteModel(type: note.type.rawValue)
+            },
+            sshKey: nil,
+            type: cipher.type.rawValue,
+            viewPassword: cipher.viewPassword,
+        )
+    }
+
+    // swiftlint:enable function_body_length
 
     func createFolder(_ folder: FolderRequestModel) async throws -> FolderResponseModel {
         createFolderCalls.append(folder)
