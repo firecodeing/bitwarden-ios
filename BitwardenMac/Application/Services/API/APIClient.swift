@@ -1,3 +1,4 @@
+import BitwardenSdk
 import Foundation
 import Networking
 
@@ -34,6 +35,13 @@ protocol APIClient: AnyObject {
     /// - Returns: The account's last revision date, or `nil` when it cannot be determined.
     ///
     func accountRevisionDate() async throws -> Date?
+
+    /// Creates a new cipher on the server for the signed-in user.
+    ///
+    /// - Parameter cipher: The SDK cipher to create on the server.
+    /// - Returns: The cipher as returned by the server.
+    ///
+    func createCipher(_ cipher: BitwardenSdk.Cipher) async throws -> CipherDetailsResponseModel
 
     /// Creates a folder for the signed-in user.
     ///
@@ -162,6 +170,10 @@ final class DefaultAPIClient: APIClient {
     func accountRevisionDate() async throws -> Date? {
         let response = try await apiService.send(AccountRevisionDateRequest())
         return response.date
+    }
+
+    func createCipher(_ cipher: BitwardenSdk.Cipher) async throws -> CipherDetailsResponseModel {
+        try await apiService.send(AddCipherRequest(cipher: cipher))
     }
 
     func createFolder(_ folder: FolderRequestModel) async throws -> FolderResponseModel {

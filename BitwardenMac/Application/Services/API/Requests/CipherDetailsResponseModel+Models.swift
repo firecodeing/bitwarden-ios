@@ -1,11 +1,16 @@
 import Foundation
+import Networking
 
 // MARK: - CipherDetailsResponseModel
 
 /// API response model for a user's cipher. Field names mirror the iOS app's
 /// `CipherDetailsResponseModel` so the same server responses decode identically. Properties are
 /// `var` to support local cipher creation and trash operations.
-struct CipherDetailsResponseModel: Codable, Equatable {
+struct CipherDetailsResponseModel: JSONResponse, Equatable {
+    // MARK: Static Properties
+
+    static let decoder = JSONDecoder.pascalOrSnakeCaseDecoder
+
     // MARK: Properties
 
     /// The date the cipher was archived.

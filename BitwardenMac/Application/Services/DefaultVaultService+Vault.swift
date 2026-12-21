@@ -51,8 +51,19 @@ extension DefaultVaultService {
         var cipherView = item.cipherView
         // cipherView.revisionDate = Date()
         let context = try await client.vault().ciphers().encrypt(cipherView: cipherView)
-        let stored = try CipherDetailsResponseModel(cipher: context.cipher)
-        try upsert(stored)
+
+        if isSignedIn {
+            // Push the encrypted cipher to the server, then store the server's response.
+            // This mirrors the iOS app's `DefaultCipherService.addCipherWithServer`.
+            let response = try await performAPI {
+                try await self.apiClient.createCipher(context.cipher)
+            }
+            try upsert(response)
+        } else {
+            // Offline: store locally only.
+            let stored = try CipherDetailsResponseModel(cipher: context.cipher)
+            try upsert(stored)
+        }
     }
 
     func delete(id: String) async throws {
