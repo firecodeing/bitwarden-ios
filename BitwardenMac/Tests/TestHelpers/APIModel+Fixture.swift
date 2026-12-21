@@ -32,6 +32,8 @@ extension Session {
             masterKeyWrappedUserKey: masterKeyWrappedUserKey,
             salt: salt,
             privateKey: privateKey,
+            lastSyncDate: nil,
+            securityStamp: nil,
         )
     }
 }
@@ -154,7 +156,7 @@ extension SyncResponseModel {
                 email: "user@example.com",
                 premium: false,
                 securityStamp: "securityStamp",
-                userId: "userId",
+                id: "userId",
             ),
         )
     }

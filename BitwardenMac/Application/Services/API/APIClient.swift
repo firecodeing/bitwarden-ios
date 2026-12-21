@@ -28,6 +28,13 @@ protocol APIClient: AnyObject {
     ///
     func sync() async throws -> SyncResponseModel
 
+    /// Fetches the account's last revision date, used to skip full syncs when the account has
+    /// not changed since the last sync, mirroring the iOS app's `needsSync` check.
+    ///
+    /// - Returns: The account's last revision date, or `nil` when it cannot be determined.
+    ///
+    func accountRevisionDate() async throws -> Date?
+
     /// Creates a folder for the signed-in user.
     ///
     /// - Parameter folder: The request model for the folder to create.
@@ -111,10 +118,25 @@ final class DefaultAPIClient: APIClient {
         deviceIdentifier = DefaultAPIClient.getOrCreateDeviceIdentifier(userDefaults: userDefaults)
     }
 
+    // MARK: Type Methods
+
+    /// Returns the device identifier, creating and persisting one if necessary. This mirrors the
+    /// iOS app's `AppIDService.getOrCreateAppID()`.
+    private static func getOrCreateDeviceIdentifier(userDefaults: UserDefaults) -> String {
+        if let identifier = userDefaults.string(forKey: "deviceIdentifier") {
+            return identifier
+        }
+        let identifier = UUID().uuidString
+        userDefaults.set(identifier, forKey: "deviceIdentifier")
+        return identifier
+    }
+
     // MARK: APIClient
 
+    /// Sends the pre-login request to the identity service, matching the iOS app's
+    /// `AccountAPIService.preLogin` and the Bitwarden server's identity routes.
     func preLogin(email: String) async throws -> PreLoginResponseModel {
-        try await apiUnauthenticatedService.send(
+        try await identityService.send(
             PreLoginRequest(requestModel: PreLoginRequestModel(email: email)),
         )
     }
@@ -137,6 +159,11 @@ final class DefaultAPIClient: APIClient {
         try await apiService.send(SyncRequest())
     }
 
+    func accountRevisionDate() async throws -> Date? {
+        let response = try await apiService.send(AccountRevisionDateRequest())
+        return response.date
+    }
+
     func createFolder(_ folder: FolderRequestModel) async throws -> FolderResponseModel {
         try await apiService.send(CreateFolderRequest(requestModel: folder))
     }
@@ -147,19 +174,6 @@ final class DefaultAPIClient: APIClient {
 
     func deleteFolder(id: String) async throws {
         _ = try await apiService.send(DeleteFolderRequest(id: id))
-    }
-
-    // MARK: Private Methods
-
-    /// Returns the device identifier, creating and persisting one if necessary. This mirrors the
-    /// iOS app's `AppIDService.getOrCreateAppID()`.
-    private static func getOrCreateDeviceIdentifier(userDefaults: UserDefaults) -> String {
-        if let identifier = userDefaults.string(forKey: "deviceIdentifier") {
-            return identifier
-        }
-        let identifier = UUID().uuidString
-        userDefaults.set(identifier, forKey: "deviceIdentifier")
-        return identifier
     }
 }
 

@@ -37,7 +37,8 @@ class APIClientTests: BitwardenMacTestCase {
 
     // MARK: Tests
 
-    /// `preLogin(email:)` sends a POST to `/accounts/prelogin` and decodes the KDF configuration.
+    /// `preLogin(email:)` sends a POST to `/accounts/prelogin` on the identity service and decodes
+    /// the KDF configuration.
     func test_preLogin_success() async throws {
         client.sendResult = .success(MockHTTPClient.response(json: """
         {"kdf":1,"kdfIterations":3,"kdfMemory":64,"kdfParallelism":4}
@@ -52,6 +53,7 @@ class APIClientTests: BitwardenMacTestCase {
 
         let request = try XCTUnwrap(client.requests.last)
         XCTAssertEqual(request.method, .post)
+        XCTAssertEqual(request.url.host, "identity.example.com")
         XCTAssertTrue(request.url.absoluteString.hasSuffix("/accounts/prelogin"))
     }
 
@@ -150,7 +152,7 @@ class APIClientTests: BitwardenMacTestCase {
             "email": "user@example.com",
             "premium": false,
             "securityStamp": "stamp",
-            "userId": "userId"
+            "id": "userId"
           }
         }
         """))
@@ -167,6 +169,64 @@ class APIClientTests: BitwardenMacTestCase {
         XCTAssertEqual(request.method, .get)
         XCTAssertTrue(request.url.absoluteString.hasSuffix("/sync"))
         XCTAssertEqual(request.headers["Authorization"], "Bearer accessToken")
+    }
+
+    /// `sync()` decodes a profile that only includes the identifier and premium status, as
+    /// returned by servers that omit the email, security stamp, and a `userId` field.
+    func test_sync_profileWithMinimalFields() async throws {
+        sessionStore.session = .fixture()
+        client.sendResult = .success(MockHTTPClient.response(json: """
+        {"ciphers": [], "folders": [], "profile": {"id": "user-id", "premium": false}}
+        """))
+
+        let response = try await subject.sync()
+
+        XCTAssertEqual(response.profile?.id, "user-id")
+        XCTAssertNil(response.profile?.email)
+        XCTAssertNil(response.profile?.securityStamp)
+    }
+
+    /// `sync()` decodes a secure note cipher whose secure note omits the type, as some servers do.
+    func test_sync_secureNoteWithoutType() async throws {
+        sessionStore.session = .fixture()
+        client.sendResult = .success(MockHTTPClient.response(json: """
+        {
+          "ciphers": [
+            {
+              "id": "1",
+              "name": "2.name|name==|name==",
+              "type": 2,
+              "favorite": false,
+              "edit": true,
+              "viewPassword": true,
+              "organizationUseTotp": false,
+              "creationDate": "2023-11-14T21:44:41.381Z",
+              "revisionDate": "2023-11-14T21:44:41.381Z",
+              "secureNote": {}
+            }
+          ],
+          "folders": []
+        }
+        """))
+
+        let response = try await subject.sync()
+
+        XCTAssertEqual(response.ciphers.count, 1)
+        XCTAssertNil(response.ciphers[0].secureNote?.type)
+    }
+
+    /// `accountRevisionDate()` sends a GET to `/accounts/revision-date` and parses the epoch
+    /// milliseconds response body.
+    func test_accountRevisionDate_success() async throws {
+        sessionStore.session = .fixture()
+        client.sendResult = .success(MockHTTPClient.response(json: "1700000000000"))
+
+        let date = try await subject.accountRevisionDate()
+
+        XCTAssertEqual(date, Date(timeIntervalSince1970: 1_700_000_000))
+        let request = try XCTUnwrap(client.requests.last)
+        XCTAssertEqual(request.method, .get)
+        XCTAssertTrue(request.url.absoluteString.hasSuffix("/accounts/revision-date"))
     }
 
     /// `sync()` throws a `ServerError` when the server responds with an error model.

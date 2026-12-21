@@ -22,6 +22,10 @@ struct SyncRequest: Request {
 
 /// API response model for the GET /sync request.
 struct SyncResponseModel: JSONResponse, Equatable {
+    // MARK: Static Properties
+
+    static let decoder = JSONDecoder.pascalOrSnakeCaseDecoder
+
     // MARK: Properties
 
     /// The user's list of ciphers.
@@ -32,27 +36,27 @@ struct SyncResponseModel: JSONResponse, Equatable {
 
     /// The user's profile.
     let profile: ProfileResponseModel?
-
-    static let decoder = JSONDecoder.pascalOrSnakeCaseDecoder
 }
 
 // MARK: - ProfileResponseModel
 
-/// API response model for the user's profile.
+/// API response model for the user's profile. Field names and optionality mirror the iOS app's
+/// `ProfileResponseModel`: the identifier is `id`, and the server may omit the email and security
+/// stamp.
 struct ProfileResponseModel: Codable, Equatable {
     // MARK: Properties
 
     /// The user's email address.
-    let email: String
+    let email: String?
 
     /// Whether the user has a premium subscription.
     let premium: Bool
 
     /// The user's security stamp.
-    let securityStamp: String
+    let securityStamp: String?
 
     /// The identifier for the user.
-    let userId: String
+    let id: String
 }
 
 // MARK: - FolderResponseModel
@@ -280,12 +284,13 @@ struct CipherIdentityModel: Codable, Equatable {
 
 // MARK: - CipherSecureNoteModel
 
-/// API response model for the secure note details of a cipher.
+/// API response model for the secure note details of a cipher. The type is optional, mirroring
+/// the iOS app's default-value handling, because some servers omit it.
 struct CipherSecureNoteModel: Codable, Equatable {
     // MARK: Properties
 
     /// The type of the secure note.
-    let type: UInt8
+    let type: UInt8?
 }
 
 // MARK: - CipherFieldModel
